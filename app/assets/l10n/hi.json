@@ -823,5 +823,23 @@
  "pages": {
   "one": "पेज",
   "other": "पेज"
- }
+ },
+ "Tap a track to hear it; it plays on from there": "किसी गाने पर टैप करके सुनें; वहीं से आगे बजता रहेगा",
+ "Playing": "चल रहा है",
+ "Playing {track}. Choose a track": "{track} चल रहा है। गाना चुनें",
+ "Swipe left or right": "बाएँ या दाएँ स्वाइप करें",
+ "The next or previous tab": "अगला या पिछला टैब",
+ "Working · runs on the phone’s graphics chip": "काम कर रहा है · फ़ोन की ग्राफ़िक्स चिप पर चलता है",
+ "Working · runs on the phone’s processor (the graphics chip couldn’t take it)": "काम कर रहा है · फ़ोन के प्रोसेसर पर चलता है (ग्राफ़िक्स चिप इसे नहीं चला पाई)",
+ "Working · runs on the phone’s AI chip": "काम कर रहा है · फ़ोन की AI चिप पर चलता है",
+ "Working": "काम कर रहा है",
+ "Loading the model…": "मॉडल लोड हो रहा है…",
+ "Try it": "आज़माएँ",
+ "Ember": "अंगार",
+ "Minimal": "सादा",
+ "Ocean": "सागर",
+ "Transparent": "पारदर्शी",
+ "Saved to your gallery (Pictures/Cloro)": "आपकी गैलरी में सहेजा गया (Pictures/Cloro)",
+ "Couldn’t save it here; use Share instead": "यहाँ सहेजा नहीं जा सका; इसके बजाय शेयर करें",
+ "A sticker for your story: save it, then add it over a photo.": "आपकी स्टोरी के लिए स्टिकर: इसे सहेजें, फिर किसी फ़ोटो पर लगाएँ।"
 }

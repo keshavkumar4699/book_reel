@@ -5,10 +5,14 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Re-schedule the reminder after a reboot. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Back goes to the app's own navigation (the reels, a page over them,
+         the tabs), not Android 16's predictive back, which with the tabs'
+         nested navigators could leave a page with no way back or close the app. -->
     <application
         android:label="Cloro"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

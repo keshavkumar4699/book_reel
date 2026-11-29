@@ -182,12 +182,12 @@ void main() {
     expect(c.read(settingsProvider).lastBackdrop, 'scene:night', reason: 'the next book opens on another');
     expect(c.read(readerChromeProvider), isTrue, reason: 'picking keeps the controls up');
 
-    expect(find.bySemanticsLabel('Playing First · Artist'), findsOneWidget);
+    expect(find.bySemanticsLabel('Playing First · Artist. Choose a track'), findsOneWidget);
     expect(tester.getCenter(find.bySemanticsLabel('Next track')).dy, greaterThan(tester.getCenter(find.byType(BackdropStrip)).dy));
     await tester.tap(find.bySemanticsLabel('Next track'));
     await tester.pump();
     expect(c.read(musicProvider).track!.label, 'Second · Artist');
-    expect(find.bySemanticsLabel('Playing Second · Artist'), findsOneWidget);
+    expect(find.bySemanticsLabel('Playing Second · Artist. Choose a track'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Pause music'));
     await tester.pump();
     expect(c.read(musicProvider).playing, isFalse);
@@ -197,6 +197,26 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Previous track'));
     await tester.pump();
     expect(c.read(musicProvider).track!.label, 'First · Artist');
+
+    // A tap on the track: every track, to try one; it plays at once and
+    // stays the track.
+    await tester.tap(find.bySemanticsLabel('Playing First · Artist. Choose a track'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    expect(find.text('Tap a track to hear it; it plays on from there'), findsOneWidget);
+    expect(find.text('Playing'), findsOneWidget, reason: 'the one playing is marked');
+    await tester.tap(find.text('Second'));
+    await tester.pump();
+    expect((c.read(musicProvider).track!.label, c.read(musicProvider).playing), ('Second · Artist', true));
+    await tester.tap(find.text('Second'));
+    await tester.pump();
+    expect(c.read(musicProvider).playing, isFalse, reason: 'the one playing: pause');
+    await tester.tap(find.text('Second'));
+    await tester.pump();
+    expect(c.read(musicProvider).playing, isTrue);
+    await tester.tapAt(const Offset(20, 20));
+    await settle(tester);
+    expect(find.text('Tap a track to hear it; it plays on from there'), findsNothing);
 
     // Plain, at the end of the row (scroll it along): the reading theme's own page.
     await tester.dragUntilVisible(find.byWidgetPredicate((w) => w is BackdropThumb && w.backdrop.isPaper), find.byType(BackdropStrip), const Offset(-200, 0));

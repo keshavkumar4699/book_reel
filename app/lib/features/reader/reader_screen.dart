@@ -45,7 +45,9 @@ import '../share/share_sheet.dart';
 import 'cards/special_cards.dart';
 import 'cards/text_card.dart';
 import 'goal_setup_sheet.dart';
+import 'music_list.dart';
 import 'page_mode.dart';
+import '../shell/swipe_tabs.dart';
 import 'session_complete.dart';
 import 'word_sheet.dart';
 import '../../l10n/l10n.dart';
@@ -204,8 +206,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     setState(() => _chrome = on);
     // The tab bar follows the Reading tab's reader, never a look at a reel.
     if (!widget.peek) _chromeFlag.set(on);
+    // (Measured already, as a rule: see [_warmTimer].)
     if (on) _warmLooks();
   }
+
+  /// The pictures' colours are measured a moment after the book opens (when
+  /// nothing else is happening), so the controls come straight up on a tap.
+  Timer? _warmTimer;
 
   /// Dwell on the earlier reels of a split card (the card is credited once,
   /// on its last reel). By reel, which survives the feed being rebuilt.
@@ -224,6 +231,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   void initState() {
     super.initState();
     _chromeFlag = ref.read(readerChromeProvider.notifier);
+    _tabLock = ref.read(tabSwipeLockProvider.notifier);
     WidgetsBinding.instance.addObserver(this);
     _habit = ref.read(habitProvider.notifier);
     _sessions = ref.read(sessionLogProvider.notifier);
@@ -236,6 +244,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     // another tab or page is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_music.start(this, visible: _visible));
+      _warmTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) _warmLooks();
+      });
     });
   }
 
@@ -266,13 +277,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       _shownAt = ReaderScreen.clock();
       unawaited(_music.release());
     }
-  }
-
-  /// Music on or off (options sheet): the setting, which the player follows.
-  void _toggleMusic() {
-    final on = !ref.read(settingsProvider).music;
-    Haptics.select();
-    ref.read(settingsProvider.notifier).update((x) => x.copyWith(music: on));
   }
 
   /// Reads on [b] from now on: its colours are measured first, so it never
@@ -309,10 +313,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
 
   @override
   void dispose() {
-    // The tab bar shows again once the reader is gone.
+    // The tab bar shows again once the reader is gone, and the tabs swipe.
     if (!widget.peek) {
-      final flag = _chromeFlag;
-      Future.microtask(() => flag.set(false));
+      final flag = _chromeFlag, lock = _tabLock;
+      Future.microtask(() {
+        flag.set(false);
+        if (_selecting) lock.set(false);
+      });
     }
     // Providers can't be modified while the tree is being torn down, so the
     // last card's reading time is recorded right after.
@@ -321,6 +328,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     scheduleMicrotask(() => music.stop(me));
     WidgetsBinding.instance.removeObserver(this);
     _chromeTimer?.cancel();
+    _warmTimer?.cancel();
     _passTitle?.cancel();
     unawaited(ScreenAwake.keep(false));
     _pager?.dispose();
@@ -844,27 +852,80 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   void _share(BookContent book, BookMeta? meta, FeedItem item) {
     final card = item.card;
     if (card == null) return;
-    final notebook = ref.read(notebookProvider);
-    final shown = item.shownSids;
-    final highlighted = [
-      for (final sid in shown)
-        if (notebook.highlightFor(widget.bookId, sid) != null || card.keySids.contains(sid)) _sentences[sid]!.sentence.text,
-    ];
     showShareSheet(
       _ui,
       QuoteShare(
-        // A spotlight reel shares its line; other reels their highlights or text.
-        sentences: item.spotlight
-            ? [for (final sid in shown) _sentences[sid]?.sentence.text ?? '']
-            : highlighted.isNotEmpty
-                ? highlighted
-                : [for (final sid in shown) _sentences[sid]?.sentence.text ?? ''],
+        // The reel as it shows: its words, your highlights in their colours
+        // and its emphasis in bold (a spotlight reel, its line).
+        sentences: [_reelText(item)],
+        runs: _reelRuns(item),
         bookTitle: book.title,
         author: book.author,
         publicDomain: meta?.isPublicDomain ?? false,
         chapter: book.chapters[card.chapterIndex].title,
       ),
     );
+  }
+
+  /// The words on a reel as it shows them, line by line (a space between
+  /// lines): highlighted stretches with their colour, emphasised lines bold.
+  List<QuoteRun> _reelRuns(FeedItem item) {
+    final card = item.card!;
+    final notebook = ref.read(notebookProvider);
+    final List<LyricPiece> pieces;
+    if (item.spotlight) {
+      final sid = item.shownSids.first;
+      final text = _sentences[sid]?.sentence.text ?? '';
+      pieces = [LyricPiece(text: text, sid: sid, level: 3, start: 0, end: text.length, blockType: BlockType.paragraph)];
+    } else {
+      final all = piecesForCard(card, [
+        for (final sid in item.layoutSids)
+          if (_sentences[sid] != null)
+            (sid: sid, text: _sentences[sid]!.sentence.text, block: _sentences[sid]!.block.index, type: _sentences[sid]!.block.type),
+      ]);
+      final r = item.lines;
+      pieces = limitEmphasis(r == null ? all : all.sublist(r.from.clamp(0, all.length), r.to.clamp(0, all.length)));
+    }
+    // The author's stress, as on the reel (bold on the card too).
+    final lexicon = ref.read(lexiconProvider).value ?? Lexicon.empty;
+    final stress = item.spotlight ? const <List<({int start, int end})>>[] : reelStress(pieces, isWord: lexicon.isEmpty ? null : (w) => lexicon.zipf(w) != null);
+    final runs = <QuoteRun>[];
+    void add(String text, {int? highlight, required bool emphasis}) {
+      final last = runs.isEmpty ? null : runs.last;
+      if (last != null && last.text != ' ' && last.highlight == highlight && last.emphasis == emphasis) {
+        runs[runs.length - 1] = QuoteRun(last.text + text, highlight: highlight, emphasis: emphasis);
+      } else {
+        runs.add(QuoteRun(text, highlight: highlight, emphasis: emphasis));
+      }
+    }
+
+    for (final (i, p) in pieces.indexed) {
+      if (runs.isNotEmpty) runs.add(const QuoteRun(' '));
+      final bold = p.level > 1;
+      final stressed = [for (final r in i < stress.length ? stress[i] : const <({int start, int end})>[]) (from: p.start + r.start, to: p.start + r.end)];
+      final sentence = _sentences[p.sid]?.sentence.text;
+      if (sentence == null || p.end > sentence.length || p.start < 0 || sentence.substring(p.start, p.end) != p.text) {
+        runs.add(QuoteRun(p.text, emphasis: bold));
+        continue;
+      }
+      final marks = <({int from, int to, int color})>[];
+      for (final h in notebook.highlightsIn(widget.bookId, p.sid)) {
+        final span = h.spanIn(p.sid, sentence.length);
+        if (span == null || math.min(span.to, p.end) <= math.max(span.from, p.start)) continue;
+        final m = (from: math.max(span.from, p.start), to: math.min(span.to, p.end), color: h.color);
+        // Overlapping highlights: the first one shows.
+        if (marks.any((o) => m.from < o.to && m.to > o.from)) continue;
+        marks.add(m);
+      }
+      final cuts = {p.start, p.end, for (final m in marks) ...[m.from, m.to], for (final r in stressed) ...[r.from, r.to]}.toList()..sort();
+      for (var k = 0; k + 1 < cuts.length; k++) {
+        final a = cuts[k], b = cuts[k + 1];
+        if (a < p.start || b > p.end || b <= a) continue;
+        final mark = marks.where((m) => m.from <= a && m.to >= b).firstOrNull;
+        add(sentence.substring(a, b), highlight: mark?.color, emphasis: bold || stressed.any((r) => r.from <= a && r.to >= b));
+      }
+    }
+    return runs;
   }
 
   void _toggleSave(BookContent book, FeedItem item) {
@@ -897,7 +958,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   /// A highlight's range is being adjusted: the page holds still.
   void _setSelecting(bool on) {
     if (_selecting != on && mounted) setState(() => _selecting = on);
+    // The tabs hold still while a highlight's handles are dragged.
+    if (!widget.peek) _tabLock.set(on);
   }
+
+  late final TabSwipeLock _tabLock;
 
   void _toggleTts() {
     setState(() => _tts = !_tts);
@@ -963,7 +1028,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   Future<void> _openPageMode(BookContent book, AppSettings s, ReadingTheme theme) async {
     _recordCurrent();
     final item = _feed[_page];
-    final sid = await Navigator.of(context).push<String>(MaterialPageRoute(
+    // Over the whole app (no tab bar over the page), like any page.
+    final sid = await Navigator.of(context, rootNavigator: true).push<String>(MaterialPageRoute(
       builder: (_) => PageModeView(
         book: book,
         chapterIndex: item.chapterIndex,
@@ -976,31 +1042,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     if (sid != null && mounted) _pager?.jumpToPage(feedIndexForSid(_feed, sid));
   }
 
-  /// Everything else, in one sheet (long press on empty space, or the rail's
-  /// last button): theme, scene sound, contents, page mode, goal, gestures,
-  /// settings, and "this cut feels wrong".
+  /// Five things, in one sheet (long press on empty space, or the rail's last
+  /// button): contents, page mode, gestures, settings, and "this cut feels
+  /// wrong". Pictures and music are in the controls on the reel, the goal on
+  /// the rail.
   Future<void> _options(BookContent book, AppSettings s, ReadingTheme theme) async {
     final choice = await showKitSheet<String>(
       _ui,
       title: book.title,
       subtitle: book.author,
-      builder: (context) => Consumer(builder: (context, ref, _) {
-        final s = ref.watch(settingsProvider);
-        final track = ref.watch(musicProvider).track;
+      builder: (context) {
         void pick(String v) => Navigator.of(context).pop(v);
         return Column(mainAxisSize: MainAxisSize.min, children: [
           KitGroup(children: [
-            KitRow(icon: Icons.image_outlined, title: tr('Background'), value: _backdrop?.label, onTap: () => pick('background')),
-            KitSwitchRow(
-              icon: s.music ? Icons.music_note_rounded : Icons.music_off_rounded,
-              title: tr('Music'),
-              subtitle: track?.label,
-              value: s.music,
-              onChanged: (_) => _toggleMusic(),
-            ),
             KitRow(icon: Icons.format_list_bulleted_rounded, title: tr('Contents'), onTap: () => pick('toc')),
             KitRow(icon: Icons.chrome_reader_mode_rounded, title: tr('Page mode'), subtitle: tr('Read the chapter as one page'), onTap: () => pick('page')),
-            KitRow(icon: Icons.flag_rounded, title: tr('Daily goal'), onTap: () => pick('goal')),
             KitRow(icon: Icons.touch_app_rounded, title: tr('Gestures'), onTap: () => pick('gestures')),
             KitRow(icon: Icons.settings_rounded, title: tr('Settings'), onTap: () => pick('settings')),
           ]),
@@ -1008,18 +1064,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
             KitRow(icon: Icons.content_cut_rounded, title: tr('This cut feels wrong'), chevron: false, onTap: () => pick('report')),
           ]),
         ]);
-      }),
+      },
     );
     if (!mounted) return;
     switch (choice) {
-      case 'background':
-        _pickBackdrop();
       case 'toc':
         _openContents(book);
       case 'page':
         _openPageMode(book, s, theme);
-      case 'goal':
-        showGoalSheet(_ui);
       case 'gestures':
         ref.read(settingsProvider.notifier).update((x) => x.copyWith(gestureTutorialSeen: false));
       case 'settings':
@@ -1027,33 +1079,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       case 'report':
         showKitToast(_ui, tr('Thanks! Reports like this help us cut cards better.'), emoji: '✂️');
     }
-  }
-
-  /// Every picture to read on, larger than in the strip.
-  Future<void> _pickBackdrop() async {
-    final all = ref.read(backdropsProvider).value;
-    if (all == null) return;
-    final paper = ReadingTheme.of(effectiveReadingTheme(ref.read(settingsProvider), MediaQuery.platformBrightnessOf(context)));
-    final picked = await showKitSheet<Backdrop>(
-      _ui,
-      title: tr('Background'),
-      subtitle: tr('A different one each time you open a book'),
-      builder: (context) => BackdropGrid(
-        backdrops: all,
-        selected: _backdrop ?? Backdrop.paper,
-        paperColor: paper.background,
-        onPick: (b) => Navigator.of(context).pop(b),
-        onAdd: () {
-          Navigator.of(context).pop();
-          unawaited(_addPictures());
-        },
-        onRemove: (b) {
-          Navigator.of(context).pop();
-          unawaited(_removePicture(b));
-        },
-      ),
-    );
-    if (picked != null && mounted) await _setBackdrop(picked);
   }
 
   /// Pictures from your phone to read on (several at once): kept by the app,
@@ -1664,9 +1689,18 @@ class _NowBar extends ConsumerWidget {
               style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 14.5, shadows: shadows)),
           if (track != null) ...[
             const SizedBox(height: 2),
-            Semantics(
-              label: tr('Playing {track}', {'track': track.label}),
+            // The track playing: a tap opens every track, to try another.
+            KitPressable(
+              onTap: () {
+                Haptics.select();
+                showMusicList(context);
+              },
+              semanticLabel: tr('Playing {track}. Choose a track', {'track': track.label}),
               excludeSemantics: true,
+              pressedScale: 0.96,
+              child: Padding(
+              // A taller target than the line itself.
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
                 Icon(Icons.music_note_rounded, size: 14, color: color.withValues(alpha: 0.85), shadows: shadows),
                 const SizedBox(width: 3),
@@ -1676,7 +1710,9 @@ class _NowBar extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: color.withValues(alpha: 0.85), fontSize: 12.5, fontWeight: FontWeight.w600, shadows: shadows)),
                 ),
+                Icon(Icons.keyboard_arrow_up_rounded, size: 16, color: color.withValues(alpha: 0.85), shadows: shadows),
               ]),
+              ),
             ),
           ],
         ]),
@@ -1770,8 +1806,7 @@ class _GestureGuide extends StatelessWidget {
       (Icons.border_color_rounded, tr('Long-press a word'), tr('Highlight it, then drag the handles')),
       (Icons.more_horiz_rounded, tr('Long-press empty space'), tr('Theme, sound, contents and more')),
       (Icons.favorite, tr('Double-tap'), tr('Like')),
-      (Icons.swipe_left_outlined, tr('Swipe left'), tr('Save')),
-      (Icons.swipe_right_outlined, tr('Swipe right'), tr('Share')),
+      (Icons.swipe_rounded, tr('Swipe left or right'), tr('The next or previous tab')),
     ];
     return GestureDetector(
       onTap: onDone,

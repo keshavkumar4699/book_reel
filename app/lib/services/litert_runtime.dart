@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 
@@ -53,8 +54,26 @@ class LiteRtRuntime implements LocalModelRuntime {
     final variant = _variant(model);
     // Makes it the active model; the file is already there, so nothing downloads.
     await FlutterEdgeAi.installModelFromCatalog(variant).install();
-    // 2048 tokens of context: the longest prompt (a recap) is about 1,300.
-    final llm = await FlutterEdgeAi.getActiveModel(defaults: variant.runtimeDefaults, maxTokens: 2048);
+    // Text only, with 2048 tokens of context (the longest prompt, a recap,
+    // is about 1,300). The catalog's own defaults for Gemma 4 also load its
+    // image and audio encoders: hundreds of MB more on the GPU, which is
+    // what failed to load on phones.
+    Future<InferenceModel> load(PreferredBackend? backend) => FlutterEdgeAi.getActiveModel(
+          defaults: variant.runtimeDefaults,
+          maxTokens: 2048,
+          preferredBackend: backend,
+          supportImage: false,
+          supportAudio: false,
+        );
+    InferenceModel llm;
+    try {
+      llm = await load(null);
+    } catch (e) {
+      // A phone's GPU driver (or its memory) can refuse the model; the
+      // processor is slower, but every phone has one.
+      debugPrint('On-device AI: the GPU could not load ${model.name} ($e); trying the processor');
+      llm = await load(PreferredBackend.cpu);
+    }
     return _LiteRtLlm(llm, qwen3: variant.modelType == ModelType.qwen3);
   }
 }
@@ -82,6 +101,14 @@ class _LiteRtLlm implements LocalLlm {
       await session.close();
     }
   }
+
+  @override
+  LocalBackend get backend => switch (_model.activeBackend) {
+        PreferredBackend.gpu => LocalBackend.gpu,
+        PreferredBackend.cpu => LocalBackend.cpu,
+        null => LocalBackend.unknown,
+        _ => LocalBackend.npu,
+      };
 
   @override
   Future<void> close() => _model.close();

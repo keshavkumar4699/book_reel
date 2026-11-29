@@ -152,6 +152,14 @@ class RuleSegmenter {
       final lower = after.sentence.text.toLowerCase();
       if (_discourseMarkers.any(lower.startsWith)) score += 0.2;
     }
+    // The text runs on across the gap: a colon or a dash at the end ("…and
+    // this is what she saw:"), or a sentence that starts in lower case
+    // ("‘Oh!’ said Alice."), so a reel would stop in mid-thought.
+    final end = before.sentence.text.trimRight();
+    if (_runsOn.hasMatch(end)) score -= 1.0;
+    if (_lowerStart.hasMatch(after.sentence.text)) score -= 0.8;
+    // A question asked aloud stays with its answer.
+    if (before.block.type == BlockType.dialogue && after.block.type == BlockType.dialogue && _asksAloud.hasMatch(end)) score -= 0.5;
     if (_startsWithBackReference(after.sentence.text)) score -= 0.5;
     return score;
   }
@@ -169,6 +177,10 @@ class RuleSegmenter {
     return p;
   }
 }
+
+final _runsOn = RegExp(r'[:;—–-]$');
+final _lowerStart = RegExp(r'''^[\s“"'‘(]*[a-z]''');
+final _asksAloud = RegExp(r'''\?[\s’”"']*$''');
 
 bool _startsWithBackReference(String text) {
   final m = RegExp(r'''^[\s“"'‘(]*([A-Za-z]+)''').firstMatch(text);

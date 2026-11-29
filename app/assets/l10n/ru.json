@@ -881,5 +881,23 @@
   "few": "страницы",
   "many": "страниц",
   "other": "страницы"
- }
+ },
+ "Tap a track to hear it; it plays on from there": "Нажмите на трек, чтобы послушать; он продолжит играть с этого места",
+ "Playing": "Играет",
+ "Playing {track}. Choose a track": "Играет {track}. Выбрать трек",
+ "Swipe left or right": "Смахните влево или вправо",
+ "The next or previous tab": "Следующая или предыдущая вкладка",
+ "Working · runs on the phone’s graphics chip": "Работает · на графическом чипе телефона",
+ "Working · runs on the phone’s processor (the graphics chip couldn’t take it)": "Работает · на процессоре телефона (графический чип не справился)",
+ "Working · runs on the phone’s AI chip": "Работает · на ИИ-чипе телефона",
+ "Working": "Работает",
+ "Loading the model…": "Загрузка модели…",
+ "Try it": "Попробовать",
+ "Ember": "Угли",
+ "Minimal": "Минимализм",
+ "Ocean": "Океан",
+ "Transparent": "Прозрачный",
+ "Saved to your gallery (Pictures/Cloro)": "Сохранено в галерею (Pictures/Cloro)",
+ "Couldn’t save it here; use Share instead": "Не удалось сохранить здесь; воспользуйтесь «Поделиться»",
+ "A sticker for your story: save it, then add it over a photo.": "Стикер для вашей истории: сохраните его и наложите на фото."
 }

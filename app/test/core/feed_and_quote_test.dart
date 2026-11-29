@@ -195,6 +195,35 @@ void main() {
     expect(inline.where((f) => f.kind == CardKind.text).single.sids, isNull);
   });
 
+  test('without AI, a striking exclamation can be a spotlight; plain lines can’t', () {
+    Sentence sen(String id, String t) => Sentence(id: id, text: t);
+    final chapter = Chapter(index: 0, title: 'One', blocks: [
+      Block(index: 0, type: BlockType.paragraph, sentences: [
+        sen('c0.b0.s0', 'Alice was beginning to get very tired of sitting by her sister on the bank.'),
+        sen('c0.b0.s1', 'I shall never be late again!'),
+        sen('c0.b0.s2', 'She was so much surprised that for the moment she quite forgot how to speak good English.'),
+      ]),
+    ]);
+    final byId = {for (final x in chapter.sentences) x.id: x};
+    SegmentCard card() => const SegmentCard(
+          chapterIndex: 0,
+          startSid: 'c0.b0.s0',
+          endSid: 'c0.b0.s2',
+          sentenceIds: ['c0.b0.s0', 'c0.b0.s1', 'c0.b0.s2'],
+          wordCount: 39,
+        );
+    expect(spotlightSid(card(), (id) => byId[id], (_) => BlockType.paragraph), 'c0.b0.s1');
+    final calm = Chapter(index: 0, title: 'One', blocks: [
+      Block(index: 0, type: BlockType.paragraph, sentences: [
+        sen('c0.b0.s0', 'Alice was beginning to get very tired of sitting by her sister on the bank.'),
+        sen('c0.b0.s1', 'The day was warm and still.'),
+        sen('c0.b0.s2', 'She was so much surprised that for the moment she quite forgot how to speak good English.'),
+      ]),
+    ]);
+    final calmById = {for (final x in calm.sentences) x.id: x};
+    expect(spotlightSid(card(), (id) => calmById[id], (_) => BlockType.paragraph), isNull);
+  });
+
   test('options turn off recall and reflect cards', () {
     final feed = buildFeed(book, segments, const FeedOptions(recallCards: false, reflectCards: false));
     expect(feed.where((f) => f.kind == CardKind.reflect || f.kind == CardKind.recall), isEmpty);

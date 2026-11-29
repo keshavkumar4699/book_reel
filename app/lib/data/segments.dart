@@ -61,13 +61,17 @@ void _remember(String name, String raw, Map<int, ChapterSegments> segments) {
   }
 }
 
+/// The rules' version in the cache's file names: a book cut by older rules
+/// is cut again (once) when the rules get better.
+const ruleSegmentsVersion = 2;
+
 /// Rule segments for every chapter, with AI segments (when cached) replacing
 /// them chapter by chapter, and on-device extras added to rule chapters. Rule
 /// segments are computed in a background isolate and cached on disk.
 final segmentsProvider = FutureProvider.family<Map<int, ChapterSegments>, SegmentsKey>((ref, key) async {
   final store = ref.read(storeProvider);
   final book = await ref.watch(bookContentProvider(key.bookId).future);
-  final rulesName = '${key.bookId}.rules.${key.length.name}.json';
+  final rulesName = '${key.bookId}.rules$ruleSegmentsVersion.${key.length.name}.json';
   Map<int, ChapterSegments> rules;
   final cached = await store.readBlob(rulesName);
   final known = _decoded[rulesName];
@@ -81,6 +85,8 @@ final segmentsProvider = FutureProvider.family<Map<int, ChapterSegments>, Segmen
     final raw = await compute(_encodeSegments, rules);
     await store.writeBlob(rulesName, raw);
     _remember(rulesName, raw, rules);
+    // Cuts from an older version of the rules go (they're made again).
+    await store.deleteBlobsWithPrefix('${key.bookId}.rules.');
   }
   final aiName = '${key.bookId}.ai.${key.length.name}.json';
   final aiRaw = await store.readBlob(aiName);

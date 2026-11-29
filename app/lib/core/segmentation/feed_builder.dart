@@ -38,7 +38,20 @@ const spotlightGapRules = 7;
 /// The sentence of [card] to show as a spotlight, or null.
 String? spotlightSid(SegmentCard card, Sentence? Function(String sid) sentence, BlockType? Function(String sid) blockType) {
   final ai = card.layout != null || card.emphasis.isNotEmpty;
-  final candidates = ai ? [for (final e in card.emphasis) if (e.level >= 3) e.sid] : card.keySids;
+  // Without AI: the key sentence, then the most striking short ones (an
+  // exclamation with a strong word, say), each a line worth a reel alone.
+  final candidates = ai
+      ? [for (final e in card.emphasis) if (e.level >= 3) e.sid]
+      : [
+          ...card.keySids,
+          ...([
+            for (final sid in card.sentenceIds)
+              if (!card.keySids.contains(sid) && sentence(sid) != null)
+                (sid, stressScore(sentence(sid)!.text, wholeSentence: true, spoken: blockType(sid) == BlockType.dialogue)),
+          ].where((c) => c.$2 >= 2.2).toList()
+                ..sort((a, b) => b.$2.compareTo(a.$2)))
+              .map((c) => c.$1),
+        ];
   for (final sid in candidates) {
     final s = sentence(sid);
     final type = blockType(sid);
@@ -184,7 +197,8 @@ List<List<FeedItem>> _chapterReels(Chapter chapter, List<SegmentCard> cards, Fee
             spotlight: spotlight,
             lastPart: false,
           );
-      if (spotlight || options.maxReelWords <= 0 || wordsOf(basis) <= options.maxReelWords) {
+      // Short enough to fit even if every word were emphasised: one reel.
+      if (spotlight || options.maxReelWords <= 0 || wordsOf(basis) * maxWordRoom <= options.maxReelWords) {
         reels.add(reel());
         continue;
       }

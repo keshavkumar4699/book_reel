@@ -140,9 +140,66 @@ void main() {
       expect(colourOf('12'), kit.hue(KitHue.growth), reason: 'the streak in green');
       expect(colourOf('34%'), kit.hue(KitHue.books), reason: 'the book in pink');
     }
-    await tester.pumpWidget(MaterialApp(home: Center(child: ShareCardArt(content: share, template: ShareTemplate.ember, aspect: ShareAspect.story))));
+    await tester.pumpWidget(MaterialApp(home: Center(child: ShareCardArt(content: share, template: ShareTemplate.flame, aspect: ShareAspect.story))));
     expect(colourOf('18 min'), Colors.white);
-    expect(find.text('cloro.in'), findsOneWidget);
+    // The brand once, centred: the logo and the name (no second mention).
+    expect(find.byType(ShareBrand), findsOneWidget);
+    expect(find.text('Cloro'), findsOneWidget);
+    expect(find.text('cloro.in'), findsNothing);
+  });
+
+  test('a quote from a copyrighted book is cut after 75 words, its highlights kept', () {
+    final runs = [
+      const QuoteRun('One two three '),
+      const QuoteRun('four five', highlight: 2),
+      const QuoteRun(' six seven', emphasis: true),
+    ];
+    expect(limitRuns(runs, publicDomain: true), runs);
+    expect(limitRuns(runs, publicDomain: false, maxWords: 4), [
+      const QuoteRun('One two three '),
+      const QuoteRun('four', highlight: 2),
+      const QuoteRun('…'),
+    ]);
+    expect(limitRuns(runs, publicDomain: false, maxWords: 7), runs, reason: 'it all fits');
+  });
+
+  testWidgets('a shared reel keeps your highlights in their colours and its emphasis in bold', (tester) async {
+    const quote = QuoteShare(
+      sentences: ['Alice was beginning to get very tired.'],
+      runs: [QuoteRun('Alice was '), QuoteRun('beginning to get', highlight: 1), QuoteRun(' very tired.', emphasis: true)],
+      bookTitle: 'Alice',
+      author: 'Lewis Carroll',
+      publicDomain: true,
+    );
+    for (final template in ShareTemplate.values) {
+      await tester.pumpWidget(MaterialApp(home: Center(child: SingleChildScrollView(child: ShareCardArt(content: quote, template: template, aspect: ShareAspect.story)))));
+      final words = tester.widget<RichText>(find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains('beginning')));
+      final spans = <TextSpan>[];
+      words.text.visitChildren((s) {
+        if (s is TextSpan && s.text != null) spans.add(s);
+        return true;
+      });
+      expect(spans.map((s) => s.text).join(), 'Alice was beginning to get very tired.', reason: template.name);
+      final marked = spans.firstWhere((s) => s.text == 'beginning to get');
+      expect(marked.style?.background, isNotNull, reason: '${template.name}: the highlight stays');
+      final bold = spans.firstWhere((s) => s.text == ' very tired.');
+      expect(bold.style?.fontWeight, FontWeight.w700, reason: '${template.name}: the emphasis stays');
+      expect(find.byType(ShareBrand), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '${template.name} lays out');
+    }
+  });
+
+  testWidgets('the transparent sticker has no background and is cut to its words', (tester) async {
+    final share = goalShare(habit: habit, streak: 12, bookTitle: 'Emma', bookProgress: 0.34, now: now);
+    await tester.pumpWidget(MaterialApp(
+      home: Center(child: SingleChildScrollView(child: ShareCardArt(content: share, template: ShareTemplate.transparent, aspect: ShareAspect.story))),
+    ));
+    final size = tester.getSize(find.byType(ShareCardArt));
+    expect(size.width, ShareCardArt.width);
+    expect(size.height, lessThan(ShareCardArt.width / ShareAspect.story.ratio), reason: 'no 9:16 frame around a sticker');
+    expect(find.descendant(of: find.byType(ShareCardArt), matching: find.byType(Container)), findsNothing, reason: 'nothing painted behind it');
+    expect(tester.widget<Text>(find.text('18 min')).style?.color, Colors.white);
+    expect(find.byType(ShareBrand), findsOneWidget);
   });
 
   testWidgets('the card shows every figure, in a grid, on both shapes', (tester) async {

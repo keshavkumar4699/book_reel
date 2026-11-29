@@ -85,25 +85,17 @@ void main() {
     // Focus mode: a book opens with nothing on screen but the reel.
     expect(container.read(readerChromeProvider), isFalse);
 
-    // A long press on empty space opens the options; music is a switch there.
+    // A long press on empty space opens the options: just these five (the
+    // pictures and the music are in the controls, the goal on the rail).
     await tester.longPressAt(const Offset(30, 400));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-    for (final o in ['Background', 'Music', 'Contents', 'Page mode', 'Daily goal', 'Gestures', 'Settings', 'This cut feels wrong']) {
+    for (final o in ['Contents', 'Page mode', 'Gestures', 'Settings', 'This cut feels wrong']) {
       expect(find.text(o), findsOneWidget, reason: o);
     }
-    expect(find.widgetWithText(KitSwitchRow, 'First · Artist'), findsOneWidget, reason: 'what is playing');
-    await tester.tap(find.text('Music'));
-    await tester.pump();
-    await tester.pump();
-    expect(container.read(settingsProvider).music, isFalse);
-    expect(container.read(musicProvider).playing, isFalse);
-    expect(sounds.last, 'pause');
-    await tester.tap(find.text('Music'));
-    await tester.pump();
-    await tester.pump();
-    expect(container.read(settingsProvider).music, isTrue);
-    expect(sounds.last, 'play', reason: 'carries on, no reload');
-    expect(sounds.where((x) => x.startsWith('load')), hasLength(1));
+    for (final o in ['Background', 'Music', 'Daily goal']) {
+      expect(find.text(o), findsNothing, reason: '$o is no longer in the options');
+    }
+    expect(find.byType(KitRow), findsNWidgets(5));
     await tester.tapAt(const Offset(20, 20)); // outside the sheet
     await tester.pump(const Duration(seconds: 4)); // the toasts time out
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
@@ -116,7 +108,7 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(container.read(readerChromeProvider), isTrue);
     expect(find.bySemanticsLabel('Focus: hide the controls'), findsNothing);
-    expect(find.bySemanticsLabel('Playing First · Artist'), findsOneWidget);
+    expect(find.bySemanticsLabel('Playing First · Artist. Choose a track'), findsOneWidget);
     expect(tester.getCenter(find.bySemanticsLabel('Next track')).dy, greaterThan(400), reason: 'at the bottom of the screen');
     // At the top, only the pictures to read on. At the bottom, the book's
     // cover; beside it the chapter, and the music below that; the music's
@@ -126,7 +118,7 @@ void main() {
     expect(strip.top, lessThan(80), reason: 'at the very top, nothing above it');
     final cover = tester.getRect(find.bySemanticsLabel(RegExp('^Alice.s Adventures in Wonderland by ')));
     final chapter = tester.getRect(find.descendant(of: find.byType(FadeChrome), matching: find.text('Down the Rabbit-Hole')));
-    final music = tester.getRect(find.bySemanticsLabel('Playing First · Artist'));
+    final music = tester.getRect(find.bySemanticsLabel('Playing First · Artist. Choose a track'));
     final buttons = [for (final b in ['Previous track', 'Pause music', 'Next track']) tester.getRect(find.bySemanticsLabel(b))];
     expect(cover.bottom, greaterThan(screen.height - 140), reason: 'the book at the bottom');
     expect(cover.left, lessThan(30), reason: 'on the left');
@@ -194,14 +186,27 @@ void main() {
     // Touching the screen keeps them up: 5 s, a short swipe that springs back, 5 s more.
     await tester.pump(const Duration(seconds: 5));
     await tester.drag(find.byType(PageView), const Offset(0, -60));
+    await tester.pump(); // the reel springs back from here
     await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<PageView>(find.byType(PageView)).controller!.page, 1, reason: 'back on the same reel');
     expect(container.read(readerChromeProvider), isTrue);
     await tester.tapAt(const Offset(30, 400));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
     expect(container.read(readerChromeProvider), isFalse);
 
-    // Double-tap anywhere on the post likes it.
+    // A tap on empty space brings the controls up at once (no wait for a
+    // possible second tap); a tap there again hides them.
+    await tester.tapAt(const Offset(30, 400));
+    await tester.pump();
+    expect(container.read(readerChromeProvider), isTrue, reason: 'on the very next frame');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tapAt(const Offset(30, 400));
+    await tester.pump();
+    expect(container.read(readerChromeProvider), isFalse);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Double-tap anywhere on the post likes it; the controls stay as they were.
     final post = find.byType(PostCard);
     await tester.tap(post);
     await tester.pump(const Duration(milliseconds: 50));
@@ -210,79 +215,38 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final card = tester.widget<PostCard>(post);
     expect(container.read(notebookProvider).liked, contains('$bookId|${card.card.startSid}'));
+    expect(container.read(readerChromeProvider), isFalse, reason: 'a double tap is a like, not the controls');
     // With the reel's words, for the Profile's liked quotes.
     final quote = container.read(notebookProvider).likedQuotes['$bookId|${card.card.startSid}']!;
     expect(quote.text, startsWith('Alice was beginning'));
     expect(quote.bookTitle, contains('Alice'));
 
-    // A short swipe springs back and does nothing.
-    await tester.drag(post, const Offset(-120, 0));
-    await tester.pump(); // the spring starts on this frame
+    // A sideways swipe on a reel saves and shares nothing (it moves between
+    // the tabs in the app); the rail saves and shares.
+    await tester.drag(post, const Offset(-320, 0));
     await tester.pump(const Duration(milliseconds: 500));
     expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isFalse);
-    expect(find.text('Save').evaluate().length, 1, reason: 'only the rail label: no swipe badge left over');
-
-    // Mid-swipe, the rail steps aside and the badge shows on top, where it was.
-    double railOpacity() => tester.widget<Opacity>(find.ancestor(of: find.text('Note'), matching: find.byType(Opacity)).first).opacity;
-    final g = await tester.startGesture(tester.getCenter(post));
-    await g.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await g.moveBy(const Offset(-150, 0));
-    await tester.pump();
-    expect(railOpacity(), 0, reason: 'the rail steps aside');
-    final saves = find.text('Save');
-    expect(saves, findsNWidgets(2), reason: 'the rail’s label and the badge');
-    expect(find.ancestor(of: saves.last, matching: find.byType(AnimatedScale)), findsOneWidget, reason: 'the badge comes last: drawn on top');
-    await g.moveBy(const Offset(180, 0));
-    await g.up();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(railOpacity(), 1, reason: 'back once let go');
-
-    // Stopped halfway and let go, the reel springs back and the rail answers
-    // again; the same when the phone takes the swipe over (a system gesture).
-    Future<void> railAnswers() async {
-      await tester.tap(find.bySemanticsLabel('Write a note'));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-      expect(find.text('Your thoughts'), findsOneWidget, reason: 'the rail takes taps once the reel is back');
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-      expect(find.text('Your thoughts'), findsNothing);
-    }
-
-    final half = await tester.startGesture(tester.getCenter(post));
-    await half.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await half.moveBy(const Offset(-60, 0));
-    await tester.pump(const Duration(milliseconds: 300)); // held still halfway
-    expect(railOpacity(), lessThan(1));
-    await half.up();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(railOpacity(), 1);
-    await railAnswers();
-
-    final taken = await tester.startGesture(tester.getCenter(post));
-    await taken.moveBy(const Offset(-30, 0));
-    await tester.pump();
-    await taken.moveBy(const Offset(-100, 0));
-    await tester.pump();
-    await taken.cancel();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
-    expect(railOpacity(), 1, reason: 'a cancelled swipe goes back too');
-    expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isFalse, reason: 'and does nothing');
-    await railAnswers();
-
-    // Swipe left past 30% of the screen saves (after a short flick out).
-    await tester.drag(post, const Offset(-320, 0));
-    await tester.pump(); // the flick starts on this frame
+    expect(find.text('Saved to your Notebook 🔖'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Save'));
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump();
     expect(find.text('Saved to your Notebook 🔖'), findsOneWidget);
     expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isTrue);
     await tester.pump(const Duration(seconds: 3)); // let the toast time out
+
+    // Shared, the reel keeps its words as shown, with a highlight in its colour.
+    final shown = card.sentences.first.sentence;
+    container.read(notebookProvider.notifier).addHighlight(bookId: bookId, bookTitle: 'Alice', sid: shown.id, text: shown.text, color: 2);
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Share'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
+    final art = tester.widget<ShareCardArt>(find.byType(ShareCardArt));
+    final shared = art.content as QuoteShare;
+    expect(shared.runs!.map((r) => r.text).join(), startsWith('Alice was beginning'));
+    String bare(String t) => t.replaceAll(RegExp(r'\s+'), '');
+    expect(bare(shared.runs!.where((r) => r.highlight == 2).map((r) => r.text).join()), bare(shown.text), reason: 'the highlight stays');
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
 
     await tester.runAsync(() async => dir.deleteSync(recursive: true));
   });
@@ -492,7 +456,7 @@ void main() {
       home: Center(
         child: ShareCardArt(
           content: ProgressShare(headline: '7-day streak', lines: ['70 cards']),
-          template: ShareTemplate.ember,
+          template: ShareTemplate.flame,
           aspect: ShareAspect.square,
         ),
       ),

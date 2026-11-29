@@ -34,6 +34,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../reels_finder.dart';
 import '../silent_music.dart';
 
 final _out = Platform.environment['CLORO_SCREENSHOTS'];
@@ -300,7 +301,7 @@ void main() {
 
   Future<void> reader(WidgetTester tester, ProviderContainer c, String bookId) async {
     await app(tester, c, '/read/$bookId');
-    for (var i = 0; i < 25 && find.byType(PageView).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 25 && reelPages.evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump();
     }
@@ -308,7 +309,7 @@ void main() {
   }
 
   Future<void> nextReel(WidgetTester tester) async {
-    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    await tester.fling(reelPages, const Offset(0, -500), 1500);
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 400));
@@ -392,7 +393,7 @@ void main() {
       if (find.bySemanticsLabel('Done').evaluate().isNotEmpty) await tester.tap(find.bySemanticsLabel('Done'));
       await tester.pump(const Duration(seconds: 1));
 
-      await tester.drag(find.byType(PostCard), const Offset(330, 0));
+      await tester.tap(find.bySemanticsLabel('Share'));
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
         await tester.pump(const Duration(milliseconds: 300));

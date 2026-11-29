@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../reels_finder.dart';
 import '../silent_music.dart';
 
 /// A saved, liked or highlighted reel opens over the screen it was tapped
@@ -42,7 +43,7 @@ void main() {
       tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
 
   Future<void> waitForReels(WidgetTester tester) async {
-    for (var i = 0; i < 25 && find.byType(PageView).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 25 && reelPages.evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump();
     }
@@ -80,7 +81,7 @@ void main() {
 
     // Reading: a few reels in, the place is saved.
     for (var i = 0; i < 3; i++) {
-      await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+      await tester.fling(reelPages, const Offset(0, -500), 1500);
       await settle(tester);
     }
     final place = c.read(libraryProvider).single;
@@ -113,10 +114,10 @@ void main() {
     expect(find.bySemanticsLabel('Back'), findsOneWidget);
 
     // Reading on from it moves nothing in the book.
-    double page() => tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+    double page() => tester.widget<PageView>(reelPages).controller!.page!;
     final first = page();
     for (var i = 0; i < 2; i++) {
-      await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+      await tester.fling(reelPages, const Offset(0, -500), 1500);
       await settle(tester);
     }
     expect(page(), first + 2);

@@ -823,5 +823,23 @@
  "pages": {
   "one": "página",
   "other": "páginas"
- }
+ },
+ "Tap a track to hear it; it plays on from there": "Toca una pista para oírla; seguirá sonando desde ahí",
+ "Playing": "Sonando",
+ "Playing {track}. Choose a track": "Sonando {track}. Elige una pista",
+ "Swipe left or right": "Desliza a la izquierda o a la derecha",
+ "The next or previous tab": "La pestaña siguiente o la anterior",
+ "Working · runs on the phone’s graphics chip": "Funciona · usa el chip gráfico del teléfono",
+ "Working · runs on the phone’s processor (the graphics chip couldn’t take it)": "Funciona · usa el procesador del teléfono (el chip gráfico no pudo con él)",
+ "Working · runs on the phone’s AI chip": "Funciona · usa el chip de IA del teléfono",
+ "Working": "Funciona",
+ "Loading the model…": "Cargando el modelo…",
+ "Try it": "Probar",
+ "Ember": "Brasa",
+ "Minimal": "Minimalista",
+ "Ocean": "Océano",
+ "Transparent": "Transparente",
+ "Saved to your gallery (Pictures/Cloro)": "Guardado en tu galería (Pictures/Cloro)",
+ "Couldn’t save it here; use Share instead": "No se pudo guardar aquí; usa Compartir",
+ "A sticker for your story: save it, then add it over a photo.": "Un sticker para tu historia: guárdalo y ponlo sobre una foto."
 }

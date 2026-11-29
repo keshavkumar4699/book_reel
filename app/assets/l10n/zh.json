@@ -794,5 +794,23 @@
  "days read": "阅读天数",
  "pages": {
   "other": "页"
- }
+ },
+ "Tap a track to hear it; it plays on from there": "点一首曲目试听，会从那里继续播放",
+ "Playing": "正在播放",
+ "Playing {track}. Choose a track": "正在播放 {track}。选择曲目",
+ "Swipe left or right": "左右滑动",
+ "The next or previous tab": "下一个或上一个标签页",
+ "Working · runs on the phone’s graphics chip": "可用 · 在手机的图形芯片上运行",
+ "Working · runs on the phone’s processor (the graphics chip couldn’t take it)": "可用 · 在手机的处理器上运行（图形芯片无法运行）",
+ "Working · runs on the phone’s AI chip": "可用 · 在手机的 AI 芯片上运行",
+ "Working": "可用",
+ "Loading the model…": "正在加载模型…",
+ "Try it": "试一试",
+ "Ember": "余烬",
+ "Minimal": "极简",
+ "Ocean": "海洋",
+ "Transparent": "透明",
+ "Saved to your gallery (Pictures/Cloro)": "已保存到相册（Pictures/Cloro）",
+ "Couldn’t save it here; use Share instead": "无法在此保存，请改用分享",
+ "A sticker for your story: save it, then add it over a photo.": "用于快拍的贴纸：先保存，再叠加到照片上。"
 }

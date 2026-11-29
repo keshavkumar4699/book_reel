@@ -275,6 +275,23 @@ class OnDeviceAiSettings extends ConsumerStatefulWidget {
 class _OnDeviceAiSettingsState extends ConsumerState<OnDeviceAiSettings> {
   LocalModelOption? _choice;
 
+  /// "Try it": loading and asking, then the model's answer.
+  bool _trying = false;
+  ({String reply, LocalBackend backend})? _answer;
+
+  Future<void> _tryIt() async {
+    setState(() {
+      _trying = true;
+      _answer = null;
+    });
+    final answer = await ref.read(onDeviceAiProvider.notifier).tryIt();
+    if (!mounted) return;
+    setState(() {
+      _trying = false;
+      _answer = answer;
+    });
+  }
+
   static int _gb(int bytes) => (bytes / (1024 * 1024 * 1024)).ceil();
 
   @override
@@ -329,6 +346,34 @@ class _OnDeviceAiSettingsState extends ConsumerState<OnDeviceAiSettings> {
             ),
           ]),
           const SizedBox(height: 12),
+          // Load it now and hear from it: proof it works on this phone.
+          if (_answer != null) ...[
+            KitPanel(
+              color: kit.shade(KitHue.notes),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('“${_answer!.reply}”', style: kit.body.copyWith(fontStyle: FontStyle.italic)),
+                const SizedBox(height: 6),
+                Text(
+                  switch (_answer!.backend) {
+                    LocalBackend.gpu => tr('Working · runs on the phone’s graphics chip'),
+                    LocalBackend.cpu => tr('Working · runs on the phone’s processor (the graphics chip couldn’t take it)'),
+                    LocalBackend.npu => tr('Working · runs on the phone’s AI chip'),
+                    LocalBackend.unknown => tr('Working'),
+                  },
+                  style: kit.caption.copyWith(color: kit.hue(KitHue.growth)),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+          KitButton.secondary(
+            label: _trying ? tr('Loading the model…') : tr('Try it'),
+            leading: _trying ? const SizedBox(width: 18, height: 18, child: KitSpinner(size: 18)) : null,
+            icon: _trying ? null : Icons.play_arrow_rounded,
+            expand: true,
+            onPressed: _trying ? null : _tryIt,
+          ),
+          const SizedBox(height: 8),
           KitButton(
             label: tr('Remove model (frees {size})', {'size': m.sizeLabel}),
             kind: KitButtonKind.danger,

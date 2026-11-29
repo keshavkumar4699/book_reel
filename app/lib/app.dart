@@ -24,6 +24,7 @@ import 'features/reader/reading_tab.dart';
 import 'features/settings/licenses_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/shell/home_shell.dart';
+import 'features/shell/swipe_tabs.dart';
 import 'l10n/l10n.dart';
 import 'features/journal/journal_screen.dart';
 import 'ui/haptics.dart';
@@ -46,9 +47,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingScreen()),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) => HomeShell(shell: shell),
-        // Reading · Library · Notebook · Journal · Profile.
+        // The tabs side by side: a sideways swipe moves between them.
+        navigatorContainerBuilder: (context, shell, children) => SwipeTabs(shell: shell, children: children),
+        // Reading · Library · Notebook · Journal · Profile. The others are
+        // built up front, so a swipe slides a tab in with its content.
         branches: [
           StatefulShellBranch(routes: [
             GoRoute(
@@ -56,10 +60,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (c, s) => ReadingTab(bookId: s.uri.queryParameters['book'], startSid: s.uri.queryParameters['sid']),
             ),
           ]),
-          StatefulShellBranch(routes: [GoRoute(path: '/library', builder: (c, s) => const LibraryScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/notebook', builder: (c, s) => const NotebookScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/journal', builder: (c, s) => const JournalScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
+          StatefulShellBranch(preload: true, routes: [GoRoute(path: '/library', builder: (c, s) => const LibraryScreen())]),
+          StatefulShellBranch(preload: true, routes: [GoRoute(path: '/notebook', builder: (c, s) => const NotebookScreen())]),
+          StatefulShellBranch(preload: true, routes: [GoRoute(path: '/journal', builder: (c, s) => const JournalScreen())]),
+          StatefulShellBranch(preload: true, routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
         ],
       ),
       // The Journal tab was called Today.

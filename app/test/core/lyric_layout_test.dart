@@ -61,6 +61,31 @@ void main() {
     expect(pieces.any((p) => p.level == 3), isFalse);
   });
 
+  test('without AI, the striking line is stressed: an exclamation, a strong word, a line of its own', () {
+    // An exclamation, with no key sentence at all.
+    final shout = buildLyricPieces([
+      s('a', 'The rabbit ran past her and vanished down a large hole under the hedge.', block: 0),
+      s('b', '“Oh dear! I shall be too late!”', block: 1, type: BlockType.dialogue),
+    ]);
+    expect(shout.where((p) => p.level == 2).map((p) => p.sid), ['b']);
+    // A short sentence that is a paragraph of its own, with a strong word.
+    final alone = buildLyricPieces([
+      s('a', 'She tried every door in the hall, one after another, and each was locked.', block: 0),
+      s('b', 'Nothing would ever open again.', block: 1),
+    ]);
+    expect(alone.where((p) => p.level == 2).map((p) => p.sid), ['b']);
+    // Plain narration stays plain.
+    final plain = buildLyricPieces([
+      s('a', 'The rabbit ran past her.'),
+      s('b', 'She followed it across the field.'),
+    ]);
+    expect(plain.every((p) => p.level == 1), isTrue);
+    // A fragment of a long sentence is never stressed on its own.
+    expect(stressScore('She had never before seen', wholeSentence: false), 0);
+    expect(stressScore('Down she went!', wholeSentence: true), greaterThan(stressScore('Down she went.', wholeSentence: true)));
+    expect(stressScore('“How late it’s getting!”', wholeSentence: false), greaterThan(1), reason: 'it ends its sentence with "!"');
+  });
+
   test('spotlight focus is the hero phrase, or the whole line', () {
     const line = '‘Curiouser and curiouser!’ cried Alice.';
     final f = spotlightFocus(line, const [Emphasis(sid: 'x', text: 'Curiouser and curiouser!', level: 3)], 'x');
@@ -164,6 +189,51 @@ void main() {
     ]);
     expect(two.map((p) => lyricWords([p])), [10, 3, 3, 14]);
     expect(chunkPieces(two, 20), [(from: 0, to: 2), (from: 2, to: 4)]);
+  });
+
+  test('emphasised lines count for the room their larger type takes, so a reel still fits', () {
+    LyricPiece line(String text, int level) =>
+        LyricPiece(text: text, sid: 's${text.length}', level: level, start: 0, end: text.length, blockType: BlockType.paragraph);
+    const plain = 'one two three four five six seven eight';
+    // A short punchy line (or the AI's hero phrase) grows most; a longer one less.
+    expect(emphasisGrowth(line(plain, 1)), 1);
+    expect(emphasisGrowth(line('Oh dear! Oh dear!', 2)), 1.32);
+    expect(emphasisGrowth(line(plain, 2)), 1.2);
+    expect(emphasisGrowth(line(plain, 3)), 1.32);
+    // 40 words fit a 44-word reel as plain text...
+    final calm = [for (var i = 0; i < 5; i++) line(plain, 1)];
+    expect(chunkPieces(calm, 44), [(from: 0, to: 5)]);
+    // ...but not with two of the lines drawn larger: two reels instead.
+    final lively = [line(plain, 1), line(plain, 2), line(plain, 1), line(plain, 3), line(plain, 1)];
+    expect(lyricWords(lively), 40);
+    expect(chunkPieces(lively, 44).length, 2);
+    expect(maxWordRoom, closeTo(1.7424, 1e-9));
+  });
+
+  test('the author’s capitals, and otherwise one strong word, stand out inside a line', () {
+    LyricPiece line(String text, {int level = 1}) =>
+        LyricPiece(text: text, sid: 'a', level: level, start: 0, end: text.length, blockType: BlockType.paragraph);
+    String shown(List<LyricPiece> pieces, {bool Function(String)? isWord}) => [
+          for (final (i, runs) in reelStress(pieces, isWord: isWord).indexed)
+            for (final r in runs) pieces[i].text.substring(r.start, r.end),
+        ].join(' | ');
+    // Plain-text editions print italics in capitals.
+    final alice = [
+      line('There was nothing so VERY remarkable in that;'),
+      line('but when the Rabbit actually TOOK A WATCH OUT OF ITS WAISTCOAT-POCKET,'),
+    ];
+    expect(shown(alice), 'VERY | TOOK A WATCH OUT OF ITS WAISTCOAT-POCKET');
+    // A run ends on a word, not on "A" or "I".
+    expect(shown([line('“I DO WANT A cake,” she said.')]), 'DO WANT');
+    // Acronyms, roman numerals and short capitals are not stress, and a line
+    // all in capitals is a title or a shout.
+    expect(shown([line('NASA and the BBC filmed part II of the launch.'), line('THE END OF THE BEGINNING')], isWord: (w) => w != 'nasa'), '');
+    expect(shown([line('There was nothing so VERY remarkable in that;')], isWord: (w) => w != 'very'), 'nothing',
+        reason: 'not a word the lexicon knows: then a strong word instead');
+    // Nothing of the author's: one strong word, the most striking first.
+    expect(shown([line('It was nothing at first,'), line('and then suddenly the door opened.')]), 'suddenly');
+    // A reel with an emphasised line already gets no extra word.
+    expect(shown([line('Oh dear!', level: 2), line('and then suddenly the door opened.')]), '');
   });
 
   test('unspaced dashes are clause breaks too', () {

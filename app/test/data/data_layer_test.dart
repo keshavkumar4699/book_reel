@@ -43,7 +43,7 @@ void main() {
     final segments = await container.read(segmentsProvider((bookId: meta.id, length: CardLength.standard)).future);
     expect(segments, hasLength(11));
     expect(segments.values.every((s) => s.source == SegmentSource.rules), isTrue);
-    expect(File(store.blobPath('${meta.id}.rules.standard.json')).existsSync(), isTrue);
+    expect(File(store.blobPath('${meta.id}.rules$ruleSegmentsVersion.standard.json')).existsSync(), isTrue);
   });
 
   test('re-importing the same file returns the existing entry', () async {

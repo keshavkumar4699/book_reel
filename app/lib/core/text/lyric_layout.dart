@@ -196,13 +196,75 @@ List<LyricPiece> buildLyricPieces(
   return emphasis.isEmpty && !aiDirected ? _heuristicLevels(pieces, sentences, keySids) : pieces;
 }
 
-/// Free-tier emphasis: the card's key sentence, when it is short enough to
-/// work as a stressed phrase (a long emphasised sentence stresses nothing).
+/// Words that make a short line worth stressing.
+const _stressCues = [
+  'never', 'always', 'nothing', 'everything', 'forever', 'impossible', 'must', 'only', 'truth', 'secret',
+  'remember', 'suddenly', 'at last', 'the best', 'the worst', 'the key', 'the point', 'in short',
+  'what matters', 'the end', 'no one', 'nobody', 'everyone', 'love', 'fear',
+];
+final _stressCueRe = RegExp('\\b(${_stressCues.map(RegExp.escape).join('|')})\\b', caseSensitive: false);
+final _exclaims = RegExp(r'!\s*[’”"\x27)]*\s*$');
+final _asks = RegExp(r'\?\s*[’”"\x27)]*\s*$');
+
+/// How much a line of a reel asks to be stressed, on the phone (no AI): an
+/// exclamation, a question, a strong word ("never", "the secret"…), the
+/// card's key sentence, a sentence that is a paragraph of its own, a spoken
+/// line. 0 for a line that isn't a whole short sentence (or one that ends
+/// its sentence with "!" or "?"): a stressed fragment reads oddly.
+double stressScore(String line, {required bool wholeSentence, bool key = false, bool alone = false, bool spoken = false}) {
+  final t = line.trim();
+  final words = _words(t);
+  final exclaims = _exclaims.hasMatch(t), asks = _asks.hasMatch(t);
+  final eligible = (wholeSentence && words <= 12) || ((exclaims || asks) && words <= 10);
+  if (!eligible || words < 2) return 0;
+  var score = 0.0;
+  if (exclaims) score += 1.4;
+  if (asks) score += 0.5;
+  if (_stressCueRe.hasMatch(t)) score += 1.0;
+  if (key) score += 0.8;
+  if (alone && words <= 10) score += 0.6;
+  if (spoken || RegExp(r'^[“"‘\x27]').hasMatch(t)) score += 0.3;
+  if (words <= 6) score += 0.2;
+  return score;
+}
+
+/// Free-tier art direction, on the phone: the line worth stressing on a
+/// card, shown larger and bolder (text_card.dart). The best-scoring line
+/// ([stressScore] of 1 or more), and on a long card a second strong one
+/// further on; [limitEmphasis] then keeps it to a minority of each reel.
 List<LyricPiece> _heuristicLevels(List<LyricPiece> pieces, List<LyricSentence> sentences, Set<String> keySids) {
-  if (pieces.length <= 1 || keySids.isEmpty) return pieces;
-  final key = sentences.where((s) => keySids.contains(s.sid)).firstOrNull;
-  if (key == null || _words(key.text) > 14) return pieces;
-  return [for (final p in pieces) p.sid == key.sid ? p.copyWith(level: 2) : p];
+  if (pieces.length <= 1) return pieces;
+  final byId = {for (final s in sentences) s.sid: s};
+  final blockCount = <int, int>{};
+  for (final s in sentences) {
+    blockCount[s.block] = (blockCount[s.block] ?? 0) + 1;
+  }
+  final scores = [
+    for (final p in pieces)
+      if (p.blockType == BlockType.heading || byId[p.sid] == null)
+        0.0
+      else
+        stressScore(
+          p.text,
+          wholeSentence: p.start == 0 && p.end >= byId[p.sid]!.text.trimRight().length,
+          key: keySids.contains(p.sid),
+          alone: blockCount[byId[p.sid]!.block] == 1,
+          spoken: p.blockType == BlockType.dialogue,
+        ),
+  ];
+  var best = -1;
+  for (var i = 0; i < pieces.length; i++) {
+    if (scores[i] >= 1.0 && (best < 0 || scores[i] > scores[best])) best = i;
+  }
+  if (best < 0) return pieces;
+  var second = -1;
+  if (pieces.length >= 6) {
+    for (var i = 0; i < pieces.length; i++) {
+      if (i == best || (i - best).abs() < 2 || scores[i] < 2.0) continue;
+      if (second < 0 || scores[i] > scores[second]) second = i;
+    }
+  }
+  return [for (var i = 0; i < pieces.length; i++) i == best || i == second ? pieces[i].copyWith(level: 2) : pieces[i]];
 }
 
 /// The display lines of [sentences] (a card, or one part of it) with the
@@ -233,18 +295,37 @@ List<LyricPiece> limitEmphasis(List<LyricPiece> pieces) {
 
 int lyricWords(Iterable<LyricPiece> pieces) => pieces.fold(0, (n, p) => n + _words(p.text));
 
+/// How much larger than the body text an emphasised line is drawn: a short,
+/// punchy line (or the AI's hero phrase) most of all. The reel draws these
+/// sizes and [chunkPieces] counts the room they take, so a reel still fits.
+double emphasisGrowth(LyricPiece p) {
+  if (p.level <= 1) return 1;
+  return p.level >= 3 || _words(p.text) <= 5 ? 1.32 : 1.2;
+}
+
+/// The most room a word can take, in body-size words ([emphasisGrowth]
+/// squared: larger type takes more of the width and more of the height).
+const maxWordRoom = 1.32 * 1.32;
+
+/// The room a line takes on a reel, in body-size words.
+double _room(LyricPiece p) {
+  final g = emphasisGrowth(p);
+  return _words(p.text) * g * g;
+}
+
 /// Splits a reel's lines into consecutive ranges of at most about [maxWords]
 /// words each, so a long sentence continues on the next reel instead of
 /// filling the screen. Reels come out as even as the lines allow, never
 /// over the budget when that can be avoided, and preferably end where a
-/// sentence ends. Returns a single range when everything fits.
+/// sentence ends. Returns a single range when everything fits. Emphasised
+/// lines count for the room their larger type takes ([emphasisGrowth]).
 List<({int from, int to})> chunkPieces(List<LyricPiece> pieces, int maxWords) {
   final whole = [(from: 0, to: pieces.length)];
   final m = pieces.length;
   if (maxWords <= 0 || m < 2) return whole;
-  final cum = <int>[0];
+  final cum = <double>[0];
   for (final p in pieces) {
-    cum.add(cum.last + _words(p.text));
+    cum.add(cum.last + _room(p));
   }
   final total = cum.last;
   if (total <= maxWords) return whole;
@@ -256,8 +337,9 @@ List<({int from, int to})> chunkPieces(List<LyricPiece> pieces, int maxWords) {
     // The budget is an estimate: a tenth over is fine, more is not.
     final over = words - maxWords * 1.1;
     if (over > 0) c += 400.0 * over * over;
-    // Ending on a full sentence reads better than stopping mid-sentence.
-    if (b < m && pieces[b].sid != pieces[b - 1].sid) c -= target * target * 0.06;
+    // Ending on a full sentence reads much better than stopping mid-sentence,
+    // and at the end of a paragraph better still.
+    if (b < m && pieces[b].sid != pieces[b - 1].sid) c -= target * target * (pieces[b].newBlock ? 0.16 : 0.1);
     return c;
   }
 
@@ -302,6 +384,65 @@ List<({int from, int to})> chunkPieces(List<LyricPiece> pieces, int maxWords) {
   for (final b in bestBreaks) {
     out.add((from: prev, to: b));
     prev = b;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Stress inside a line
+
+/// Capitals in running text, which is how plain-text editions print the
+/// author's italics ("nothing so VERY remarkable", "TOOK A WATCH OUT OF ITS
+/// WAISTCOAT-POCKET"): words of two capitals or more, with "A" and "I"
+/// inside a run.
+final _capsRun = RegExp(r"(?<![A-Za-z'’])[A-Z][A-Z'’\-]*[A-Z](?:\s+(?:[A-Z][A-Z'’\-]*[A-Z]|A|I)(?![A-Za-z'’]))*(?![A-Za-z'’])");
+final _trailingLetters = RegExp(r'(\s+[AI])+$');
+final _romanNumeral = RegExp(r'^[IVXLCDM]+$');
+
+/// Strong words a reel draws bolder when nothing else on it is stressed,
+/// the most striking first.
+final _popWords = [
+  for (final w in ['suddenly', 'impossible', 'never', 'forever', 'at last', 'finally', 'secret', 'truth', 'nobody', 'no one', 'everything', 'nothing'])
+    RegExp('\\b$w\\b', caseSensitive: false),
+];
+
+/// The stretches of each line that a reel draws bolder and brighter, at the
+/// body size so nothing moves: the author's own stress in capitals (up to
+/// three on a reel); otherwise, on a reel with no line emphasised already,
+/// one strong word ("suddenly", "never"…). [isWord] tells words from
+/// acronyms ("NASA", "BBC"): a lone capitalised word counts only when it is
+/// one, and only from four letters.
+List<List<({int start, int end})>> reelStress(List<LyricPiece> pieces, {bool Function(String word)? isWord}) {
+  final out = [for (final _ in pieces) <({int start, int end})>[]];
+  var caps = 0;
+  for (var i = 0; i < pieces.length && caps < 3; i++) {
+    final p = pieces[i];
+    if (p.blockType == BlockType.heading || p.level > 1) continue;
+    final letters = p.text.replaceAll(RegExp('[^A-Za-z]'), '');
+    final upper = letters.replaceAll(RegExp('[^A-Z]'), '').length;
+    // A line in capitals is a title or a shout: nothing stands out in it.
+    if (letters.length < 4 || upper > letters.length * 0.6) continue;
+    for (final m in _capsRun.allMatches(p.text)) {
+      final run = m.group(0)!.replaceFirst(_trailingLetters, '');
+      final words = run.split(RegExp(r'\s+'));
+      if (words.length == 1) {
+        final bare = run.replaceAll(RegExp('[^A-Z]'), '');
+        if (bare.length < 4 || _romanNumeral.hasMatch(bare)) continue;
+        if (isWord != null && !run.toLowerCase().split(RegExp("[-'’]")).where((w) => w.length > 1).every(isWord)) continue;
+      }
+      out[i].add((start: m.start, end: m.start + run.length));
+      if (++caps >= 3) break;
+    }
+  }
+  if (caps > 0 || pieces.any((p) => p.level > 1)) return out;
+  for (final word in _popWords) {
+    for (var i = 0; i < pieces.length; i++) {
+      if (pieces[i].blockType == BlockType.heading) continue;
+      final m = word.firstMatch(pieces[i].text);
+      if (m == null) continue;
+      out[i].add((start: m.start, end: m.end));
+      return out;
+    }
   }
   return out;
 }
@@ -377,11 +518,13 @@ int reelWordBudget({
   // space; a phrase per line leaves roughly a sixth of each line unused.
   final wordsPerLine = width / (size * 0.5) / 5.7 * 0.84;
   final lineHeight = size * 1.5 + size * 0.12;
+  // Enough room that a long sentence mostly fits one reel (fragments of a
+  // sentence spread over three reels read badly), with air left around it.
   final fill = switch (length) {
-    CardLength.snack => 0.68,
-    CardLength.bite => 0.76,
-    CardLength.standard => 0.86,
-    CardLength.deep => 0.94,
+    CardLength.snack => 0.84,
+    CardLength.bite => 0.88,
+    CardLength.standard => 0.93,
+    CardLength.deep => 0.98,
   };
   final lines = height * fill / lineHeight;
   return (lines * wordsPerLine).floor().clamp(14, 90);

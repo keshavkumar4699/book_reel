@@ -92,8 +92,9 @@ class _PageModeViewState extends State<PageModeView> {
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 16, 4),
             child: Row(children: [
+              // The way back, as on every page: an arrow at the top left.
               KitIconButton(
-                icon: Icons.view_carousel_rounded,
+                icon: Icons.arrow_back_rounded,
                 semanticLabel: tr('Back to reels'),
                 onPressed: () => Navigator.of(context).pop(_resumeSid),
               ),

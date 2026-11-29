@@ -322,8 +322,12 @@ Future<PictureLook> lookForPicture(AssetBundle bundle, String source, double asp
   for (var y = 0; y < ch; y++) {
     crop.setRange(y * cw * 4, (y + 1) * cw * 4, src, ((y + cy) * w + cx) * 4);
   }
-  return PictureLook(paletteForPixels(crop, cw, ch), size);
+  // Thousands of pixels each: measured off the UI thread, so showing the
+  // pictures never stalls a frame.
+  return PictureLook(await compute(_measure, (crop, cw, ch)), size);
 }
+
+ScenePalette _measure((Uint8List, int, int) p) => paletteForPixels(p.$1, p.$2, p.$3);
 
 /// A picture's look on this phone's screen shape, worked out once.
 final pictureLookProvider = FutureProvider.family<PictureLook, (String, double)>(

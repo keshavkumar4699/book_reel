@@ -117,10 +117,16 @@ class PlatformDeviceProbe implements DeviceProbe {
   }
 }
 
+/// Where a loaded model runs.
+enum LocalBackend { gpu, cpu, npu, unknown }
+
 /// A loaded model.
 abstract class LocalLlm {
   /// One reply to [prompt], in a fresh conversation.
   Future<String> generate(String prompt, {String? system, int maxOutputTokens = 160, double temperature = 0.3});
+
+  /// The chip it loaded on (the GPU, or the processor when the GPU refused it).
+  LocalBackend get backend => LocalBackend.unknown;
 
   Future<void> close();
 }
@@ -195,8 +201,11 @@ class OnDeviceAiState {
 }
 
 class _Job<T> {
-  _Job(this.task);
+  _Job(this.task, {this.anyway = false});
   final Future<T> Function(LocalLlm llm) task;
+
+  /// Runs while reading doesn't use the model (a try from Settings).
+  final bool anyway;
   final done = Completer<T?>();
 
   Future<void> run(LocalLlm llm) async {
@@ -368,9 +377,27 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
   /// Runs [task] on the model, one request at a time. [urgent] requests (a
   /// word the reader just tapped) go before background ones. Null when the
   /// model is not usable or the task failed.
-  Future<T?> run<T>(Future<T> Function(LocalLlm llm) task, {bool urgent = false}) {
-    final job = _Job<T>(task);
-    if (!usable) {
+  Future<T?> run<T>(Future<T> Function(LocalLlm llm) task, {bool urgent = false}) => _enqueue(task, urgent: urgent);
+
+  /// Loads the model and asks it for one short line, so you can see it
+  /// works on this phone (and on which chip). Null when it couldn't answer;
+  /// the state then says why. Works while it's switched off too.
+  Future<({String reply, LocalBackend backend})?> tryIt() => _enqueue(
+        (llm) async {
+          final reply = await llm.generate('In one short, friendly sentence, say why reading a few pages a day is worth it.',
+              maxOutputTokens: 60, temperature: 0.7);
+          final text = reply.replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '').trim();
+          if (text.isEmpty) throw StateError('the model gave an empty answer');
+          return (reply: text, backend: llm.backend);
+        },
+        urgent: true,
+        anyway: true,
+      );
+
+  /// [anyway]: whether or not reading uses it now (a try from Settings).
+  Future<T?> _enqueue<T>(Future<T> Function(LocalLlm llm) task, {bool urgent = false, bool anyway = false}) {
+    final job = _Job<T>(task, anyway: anyway);
+    if (!(anyway ? state.phase == LocalAiPhase.ready : usable)) {
       job.skip();
       return job.done.future;
     }
@@ -386,7 +413,7 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
     try {
       while (_queue.isNotEmpty) {
         final job = _queue.removeAt(0);
-        if (!usable) {
+        if (!(job.anyway ? state.phase == LocalAiPhase.ready : usable)) {
           job.skip();
           continue;
         }
@@ -425,7 +452,7 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
 
   static String _short(Object e) {
     final s = e.toString().replaceFirst(RegExp(r'^(Exception|StateError|Bad state): '), '');
-    return s.length > 120 ? '${s.substring(0, 117)}…' : s;
+    return s.length > 240 ? '${s.substring(0, 237)}…' : s;
   }
 }
 

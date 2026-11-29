@@ -32,6 +32,9 @@ class ScriptedLlm implements LocalLlm {
   }
 
   @override
+  LocalBackend get backend => LocalBackend.unknown;
+
+  @override
   Future<void> close() async => closed = true;
 }
 
@@ -148,6 +151,32 @@ void main() {
     // Switched off by the reader: also idle.
     c.read(settingsProvider.notifier).update((s) => s.copyWith(tier: Tier.free, onDeviceAi: false));
     expect(ai.usable, isFalse);
+  });
+
+  test('try it from Settings: it loads, answers and says which chip, even while switched off', () async {
+    runtime.installed.add('qwen3-0.6b');
+    runtime.llm = ScriptedLlm((p) => '<think>hmm</think> A few pages a day add up to many books.');
+    final c = container();
+    c.read(settingsProvider.notifier).update((s) => s.copyWith(localModel: 'qwen3-0.6b', onDeviceAi: false));
+    c.read(onDeviceAiProvider);
+    await settle();
+    final ai = c.read(onDeviceAiProvider.notifier);
+    expect(ai.usable, isFalse, reason: 'switched off for reading');
+    final answer = await ai.tryIt();
+    expect(answer?.reply, 'A few pages a day add up to many books.', reason: 'a model’s thinking is left out');
+    expect(answer?.backend, LocalBackend.unknown);
+    expect(runtime.opens, 1);
+
+    // A model that won't load: no answer, and the reason is shown.
+    runtime.failOpen = true;
+    ai.retry();
+    await c.read(onDeviceAiProvider.notifier).remove();
+    runtime.installed.add('qwen3-0.6b');
+    c.read(settingsProvider.notifier).update((s) => s.copyWith(localModel: 'qwen3-0.6b'));
+    ai.retry();
+    expect(await ai.tryIt(), isNull);
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.failed);
+    expect(c.read(onDeviceAiProvider).message, contains('GPU said no'));
   });
 
   test('a word tapped now goes before background recaps', () async {

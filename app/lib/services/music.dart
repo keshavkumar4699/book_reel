@@ -260,6 +260,17 @@ class MusicPlayer extends Notifier<MusicState> {
   Future<void> next() => _skip(1);
   Future<void> previous() => _skip(-1);
 
+  /// A track picked from the list: it plays now, from its start, and the
+  /// music goes on from it (the same track again: play or pause).
+  Future<void> select(int index) async {
+    final n = state.tracks.length;
+    if (n == 0 || _owner == null || index < 0 || index >= n) return;
+    if (index == state.index && _loaded == state.track?.asset) return toggle();
+    _failures = 0;
+    state = state.copyWith(index: index);
+    await _load(play: true);
+  }
+
   /// Skipping plays the new track, even if the music was paused.
   Future<void> _skip(int by) async {
     final n = state.tracks.length;

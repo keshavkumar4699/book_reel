@@ -939,5 +939,23 @@
   "few": "صفحات",
   "many": "صفحة",
   "other": "صفحة"
- }
+ },
+ "Tap a track to hear it; it plays on from there": "اضغط على مقطع لتسمعه، وسيستمر التشغيل من هناك",
+ "Playing": "قيد التشغيل",
+ "Playing {track}. Choose a track": "يُشغَّل الآن {track}. اختر مقطعًا",
+ "Swipe left or right": "اسحب يمينًا أو يسارًا",
+ "The next or previous tab": "علامة التبويب التالية أو السابقة",
+ "Working · runs on the phone’s graphics chip": "يعمل · على شريحة الرسوميات في الهاتف",
+ "Working · runs on the phone’s processor (the graphics chip couldn’t take it)": "يعمل · على معالج الهاتف (لم تتحمّله شريحة الرسوميات)",
+ "Working · runs on the phone’s AI chip": "يعمل · على شريحة الذكاء الاصطناعي في الهاتف",
+ "Working": "يعمل",
+ "Loading the model…": "جارٍ تحميل النموذج…",
+ "Try it": "جرّبه",
+ "Ember": "جمرة",
+ "Minimal": "بسيط",
+ "Ocean": "محيط",
+ "Transparent": "شفاف",
+ "Saved to your gallery (Pictures/Cloro)": "حُفظت في معرض الصور (Pictures/Cloro)",
+ "Couldn’t save it here; use Share instead": "تعذّر الحفظ هنا، استخدم المشاركة بدلًا من ذلك",
+ "A sticker for your story: save it, then add it over a photo.": "ملصق لقصتك: احفظه ثم ضعه فوق صورة."
 }

@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
@@ -35,9 +35,10 @@ class CardSentence {
 /// space around them. A spotlight reel shows one hero line on its own, large,
 /// in the book's display font — big and small type never share a screen.
 ///
-/// Gestures: double-tap = like (heart burst) · tap a line = highlight its
-/// sentence · swipe left = save · swipe right = share · long-press a word =
-/// meaning. Actions also sit in a right-hand rail, Reels style.
+/// Gestures: double-tap = like (heart burst) · tap a word = its meaning ·
+/// long-press a word = highlight · tap empty space = the controls. Swiping
+/// sideways moves between the tabs (SwipeTabs); save, share and the rest sit
+/// in a right-hand rail, Reels style.
 class PostCard extends StatefulWidget {
   const PostCard({
     super.key,
@@ -170,14 +171,11 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
   /// The selection's extent on this card, for placing the toolbar.
   Rect? _selRect;
 
-  /// Horizontal drag; only the text and the swipe hint follow it.
-  /// Horizontal swipe offset (save left, share right), animated back with a spring.
-  late final AnimationController _dx = AnimationController.unbounded(vsync: this);
 
-  /// The swipe has passed the point where letting go acts.
-  bool _armed = false;
-  double _width = 400;
-  Offset? _doubleTapAt;
+  /// The first tap of what may be a double tap (a like): where it was, and
+  /// whether it showed or hid the controls (put back if it was).
+  ({Offset at, bool toggled})? _firstTap;
+  Timer? _tapTimer;
   bool _revealed = false;
   late List<LyricPiece> _pieces;
   late LyricAlign _align;
@@ -247,7 +245,7 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _dx.dispose();
+    _tapTimer?.cancel();
     _reveal.dispose();
     _flash.dispose();
     for (final b in _bursts) {
@@ -275,8 +273,13 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
     return null;
   }
 
-  /// Tap on a word: its meaning. Tap on empty space: the controls. While a
-  /// highlight is adjusted, a tap outside it finishes it.
+  /// Tap on empty space: the controls, at once. Tap on a word: its meaning,
+  /// a moment later. A second tap soon after is a double tap: a like (and
+  /// the controls go back as they were). While a highlight is adjusted, a
+  /// tap outside it finishes it.
+  ///
+  /// (Not a double-tap recognizer: that holds every single tap back for its
+  /// whole timeout, so the controls came up late.)
   void _onTapUp(TapUpDetails d) {
     final edit = _edit;
     if (edit != null) {
@@ -285,14 +288,31 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
       _commit();
       return;
     }
+    final first = _firstTap;
+    _tapTimer?.cancel();
+    _firstTap = null;
+    if (first != null && (d.globalPosition - first.at).distance <= kDoubleTapSlop) {
+      if (first.toggled) widget.onTapEmpty?.call();
+      _like(d.globalPosition);
+      return;
+    }
     final word = _wordAt(d.globalPosition);
     if (word == null) {
       widget.onTapEmpty?.call();
+      _firstTap = (at: d.globalPosition, toggled: widget.onTapEmpty != null);
+      _tapTimer = Timer(kDoubleTapTimeout, () => _firstTap = null);
       return;
     }
-    final (sentence, from, to) = word;
-    Haptics.select();
-    widget.onTapWord(sentence.text.substring(from, to), sentence);
+    // A word's meaning waits for a possible second tap: a double tap on the
+    // words is a like, not a meaning.
+    _firstTap = (at: d.globalPosition, toggled: false);
+    _tapTimer = Timer(kDoubleTapTimeout, () {
+      _firstTap = null;
+      if (!mounted) return;
+      final (sentence, from, to) = word;
+      Haptics.select();
+      widget.onTapWord(sentence.text.substring(from, to), sentence);
+    });
   }
 
   int _length(String sid) => _sentence(sid)?.text.length ?? 0;
@@ -514,12 +534,12 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
     );
   }
 
-  void _onDoubleTap() {
+  /// A double tap: a like, with a heart where the finger was.
+  void _like(Offset at) {
     Haptics.tap();
     if (!widget.liked) widget.onLike();
-    final at = _doubleTapAt;
     final box = context.findRenderObject() as RenderBox?;
-    if (at == null || box == null) return;
+    if (box == null) return;
     final burst = _Burst(box.globalToLocal(at), AnimationController(vsync: this, duration: const Duration(milliseconds: 750)));
     burst.controller
       ..addStatusListener((status) {
@@ -560,80 +580,20 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
     if (existing == null) _flash.forward(from: 0);
   }
 
-  /// Letting go past 30% of the screen saves (left) or shares (right).
-  double get _swipeTrigger => _width * 0.3;
-
-  void _onDragUpdate(DragUpdateDetails d) {
-    _dx.stop();
-    final limit = _width * 0.5;
-    var next = _dx.value + d.delta.dx;
-    // Past the trigger it gets heavier, like a rubber band.
-    if (next.abs() > _swipeTrigger) next = next.sign * (_swipeTrigger + (next.abs() - _swipeTrigger) * 0.6);
-    _dx.value = next.clamp(-limit, limit);
-    final armed = _dx.value.abs() >= _swipeTrigger;
-    if (armed != _armed) {
-      _armed = armed;
-      // A tick when the swipe will act (and when it no longer will).
-      Haptics.select();
-    }
-  }
-
-  void _onDragEnd(DragEndDetails d) {
-    final v = d.primaryVelocity ?? 0;
-    final dx = _dx.value;
-    _armed = false;
-    final save = dx <= -_swipeTrigger || (v < -900 && dx < 0);
-    final share = dx >= _swipeTrigger || (v > 900 && dx > 0);
-    if (!save && !share) {
-      _settle(v);
-      return;
-    }
-    Haptics.tap();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _dx.value = 0;
-      save ? widget.onSave() : widget.onShare();
-      return;
-    }
-    // A short flick further out, the action, then back to rest.
-    _dx.animateTo(dx.sign * _width * 0.42, duration: const Duration(milliseconds: 130), curve: Curves.easeOut).whenComplete(() {
-      if (!mounted) return;
-      save ? widget.onSave() : widget.onShare();
-      _settle(0);
-    });
-  }
-
-  /// Back to rest on a critically damped spring: quick (~250 ms), no bounce.
-  void _settle(double velocity) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _dx.value = 0;
-      return;
-    }
-    const stiffness = 320.0;
-    _dx
-        .animateWith(SpringSimulation(
-          SpringDescription(mass: 1, stiffness: stiffness, damping: 2 * math.sqrt(stiffness)),
-          _dx.value,
-          0,
-          velocity,
-          // Done once within half a pixel and all but still (not after a long
-          // sub-pixel creep) ...
-          tolerance: const Tolerance(distance: 0.5, velocity: 10),
-        ))
-        // ... then exactly at rest: the rail fully back, the text on whole
-        // pixels.
-        .whenComplete(() {
-      if (mounted) _dx.value = 0;
-    });
-  }
-
-  /// A swipe the phone takes over (a system gesture, say) goes back to rest
-  /// as if let go.
-  void _onDragCancel() {
-    _armed = false;
-    _settle(0);
-  }
-
   // ------------------------------------------------------------- build
+
+  /// The author's capitals and a strong word, drawn bolder (reelStress).
+  List<List<({int start, int end})>> _stress = const [];
+  Object? _stressKey;
+
+  List<List<({int start, int end})>> get _stressRuns {
+    if (widget.spotlight) return const [];
+    final key = (_pieces, widget.lexicon);
+    if (key == _stressKey) return _stress;
+    _stressKey = key;
+    final lexicon = widget.lexicon;
+    return _stress = reelStress(_pieces, isWord: lexicon.isEmpty ? null : (w) => lexicon.zipf(w) != null);
+  }
 
   Set<String> get _hardWordsLower {
     final key = (widget.card, widget.sentences.length, widget.spotlight, widget.settings.underlineHardWords,
@@ -659,7 +619,6 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
     final t = widget.theme;
     final padding = MediaQuery.paddingOf(context);
     final screen = MediaQuery.sizeOf(context);
-    _width = screen.width;
     final leftHanded = widget.settings.leftHanded;
     const railWidth = 72.0;
     // The text never fills the screen: the scene shows above and below it.
@@ -677,6 +636,7 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
       type: widget.type,
       theme: t,
       hardWords: _hardWordsLower,
+      stress: _stressRuns,
       marks: marks,
       selection: _selection(marks),
       onHandleDrag: _onHandleDrag,
@@ -691,14 +651,11 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      // Taps (and double taps, a like) are told apart in _onTapUp.
       onTapUp: _onTapUp,
-      // While a highlight is adjusted, taps only place or finish it.
-      onDoubleTapDown: editing ? null : (d) => _doubleTapAt = d.globalPosition,
-      onDoubleTap: editing ? null : _onDoubleTap,
       onLongPressStart: editing ? null : _onLongPress,
-      onHorizontalDragUpdate: editing ? null : _onDragUpdate,
-      onHorizontalDragEnd: editing ? null : _onDragEnd,
-      onHorizontalDragCancel: editing ? null : _onDragCancel,
+      // Sideways swipes belong to the tabs (SwipeTabs); saving and sharing
+      // are on the rail.
       child: Stack(children: [
         // The text sits in a calm column well inside the screen.
         Positioned(
@@ -709,16 +666,8 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: reelMaxTextWidth),
-              child: ValueListenableBuilder<double>(
-                valueListenable: _dx,
-                // The reel follows the finger, tilting slightly (up to ~6°).
-                builder: (context, dx, child) => Transform.translate(
-                  offset: Offset(dx, 0),
-                  child: Transform.rotate(angle: dx / (_width * 0.5) * 0.105, child: child),
-                ),
-                // Its own layer: the scene moving behind never repaints the text.
-                child: RepaintBoundary(child: text),
-              ),
+              // Its own layer: the scene moving behind never repaints the text.
+              child: RepaintBoundary(child: text),
             ),
           ),
         ),
@@ -732,16 +681,7 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
           left: leftHanded ? 4 : null,
           bottom: padding.bottom + 16 + widget.railLift,
           width: railWidth - 8,
-          // While the reel is swiped sideways, the rail steps aside for the
-          // save or share badge.
-          child: ValueListenableBuilder<double>(
-            valueListenable: _dx,
-            builder: (context, dx, rail) {
-              final away = (dx.abs() / (_swipeTrigger * 0.6)).clamp(0.0, 1.0);
-              // Takes taps again once the reel is back within a few pixels.
-              return IgnorePointer(ignoring: dx.abs() > 4, child: Opacity(opacity: 1 - away, child: rail));
-            },
-            child: _ActionRail(
+          child: _ActionRail(
               ink: t.text,
               accent: t.accent,
               // On a picture or scene, a red that keeps 3:1 against it.
@@ -770,37 +710,6 @@ class _PostCardState extends State<PostCard> with TickerProviderStateMixin {
               onShare: widget.onShare,
               onListen: widget.onListen,
             ),
-          ),
-        ),
-        // What letting go will do: save (swiping left) or share (right), at
-        // the edge the reel leaves, over everything else.
-        ValueListenableBuilder<double>(
-          valueListenable: _dx,
-          builder: (context, dx, _) {
-            if (dx.abs() < 0.5) return const SizedBox.shrink();
-            final reveal = (dx.abs() / _swipeTrigger).clamp(0.0, 1.0);
-            return Positioned.fill(
-              child: IgnorePointer(
-                child: Align(
-                  alignment: dx < 0 ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: Opacity(
-                      opacity: Curves.easeOut.transform(reveal),
-                      child: _SwipeHint(
-                        saving: dx < 0,
-                        saved: widget.saved,
-                        reveal: reveal,
-                        ink: t.text,
-                        fill: t.highlightInk,
-                        shadows: t.textShadows,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
         ),
         for (final b in _bursts) _HeartBurstView(burst: b, color: ember),
         if (editing && toolbarTop != null)
@@ -882,6 +791,7 @@ class ReelText extends StatefulWidget {
     required this.theme,
     required this.hardWords,
     required this.onOverscroll,
+    this.stress = const [],
     this.marks = const [],
     this.selection,
     this.onHandleDrag,
@@ -905,6 +815,9 @@ class ReelText extends StatefulWidget {
   final ReadingTheme theme;
   final Set<String> hardWords;
   final void Function(int direction) onOverscroll;
+
+  /// Stretches of each line drawn bolder and brighter (the author's stress).
+  final List<List<({int start, int end})>> stress;
 
   /// Highlighted stretches, per line.
   final List<List<LineMark>> marks;
@@ -943,6 +856,12 @@ class _ReelTextState extends State<ReelText> {
   double _fit = 1;
   bool _overflows = false;
 
+  /// Too full for larger emphasis: emphasised lines keep the body size.
+  bool _calm = false;
+
+  /// This drag past the end of the text has already turned the reel.
+  bool _turned = false;
+
   /// Finds the piece and character under [global], for tap and long-press.
   LyricHit? hitTest(Offset global) {
     for (var i = 0; i < _keys.length && i < widget.pieces.length; i++) {
@@ -980,8 +899,13 @@ class _ReelTextState extends State<ReelText> {
   TextStyle _style(LyricPiece p, double scale) {
     final body = widget.type.body(color: widget.theme.text, scale: scale, shadows: widget.theme.textShadows);
     if (p.level <= 1) return body;
-    // Emphasis: same size, a warmer/brighter tone and a heavier weight.
-    return withWeight(body, _heavier(body.fontWeight ?? FontWeight.w400)).copyWith(color: widget.theme.emphasis);
+    // Emphasis: larger (a short punchy line most of all), bolder, and in the
+    // scene's warmer, brighter tone, so the line that matters stands out at
+    // a glance. The reel still fits: _fitRegular measures these sizes too,
+    // and keeps emphasis at the body size when a reel is too full for both.
+    final grow = _calm ? 1.0 : emphasisGrowth(p);
+    return withWeight(body, _heavier(_heavier(body.fontWeight ?? FontWeight.w400)))
+        .copyWith(color: widget.theme.emphasis, fontSize: (body.fontSize ?? 18) * grow);
   }
 
   TextAlign _textAlign(int i) => switch (widget.align) {
@@ -1033,17 +957,27 @@ class _ReelTextState extends State<ReelText> {
         for (final m in RegExp(r"[A-Za-z][A-Za-z'’\-]*").allMatches(text))
           if (widget.hardWords.contains(m.group(0)!.toLowerCase())) (m.start, m.end),
     ];
-    if (marks.isEmpty && hard.isEmpty) return TextSpan(text: text, style: style);
+    final stress = i < widget.stress.length ? widget.stress[i] : const <({int start, int end})>[];
+    if (marks.isEmpty && hard.isEmpty && stress.isEmpty) return TextSpan(text: text, style: style);
     final underline = TextStyle(
       decoration: TextDecoration.underline,
       decorationStyle: TextDecorationStyle.dotted,
       decorationColor: widget.theme.hardWordUnderline,
       decorationThickness: 2,
     );
+    // The author's stress: bolder and in the emphasis tone, at the same size.
+    final stressed = withWeight(const TextStyle(), _heavier(_heavier(style.fontWeight ?? FontWeight.w400)))
+        .copyWith(color: widget.theme.emphasis);
     return TextSpan(
       style: style,
-      children: _runs(text, marks, [for (final h in hard) ...[h.$1, h.$2]],
-          (a, b) => hard.any((h) => h.$1 <= a && h.$2 >= b) ? underline : null),
+      children: _runs(text, marks, [
+        for (final h in hard) ...[h.$1, h.$2],
+        for (final r in stress) ...[r.start, r.end],
+      ], (a, b) {
+        final under = hard.any((h) => h.$1 <= a && h.$2 >= b);
+        if (!stress.any((r) => r.start <= a && r.end >= b)) return under ? underline : null;
+        return under ? stressed.merge(underline) : stressed;
+      }),
     );
   }
 
@@ -1069,19 +1003,25 @@ class _ReelTextState extends State<ReelText> {
       for (var i = 0; i < widget.pieces.length; i++) {
         final p = widget.pieces[i];
         final style = _style(p, scale);
-        total += _measure(TextSpan(text: p.text, style: style), _textAlign(i), maxW, scaler) + (i == 0 ? 0 : _gap(p, style.fontSize!));
+        total += _measure(_span(i, p, style), _textAlign(i), maxW, scaler) + (i == 0 ? 0 : _gap(p, style.fontSize!));
       }
       return total;
     }
 
-    for (final scale in const [1.0, 0.94, 0.88, 0.82]) {
+    // Larger emphasis first, with the body a little smaller if need be; then
+    // emphasis only bold and bright; scrolling is the last resort.
+    for (final (calm, scale) in const [
+      (false, 1.0), (false, 0.94), (false, 0.88), //
+      (true, 0.94), (true, 0.88), (true, 0.82), (true, 0.76),
+    ]) {
+      _calm = calm;
       if (height(scale) <= maxH) {
         _fit = scale;
         _overflows = false;
         return;
       }
     }
-    _fit = 0.82;
+    _fit = 0.76;
     _overflows = true;
   }
 
@@ -1113,7 +1053,10 @@ class _ReelTextState extends State<ReelText> {
   @override
   void didUpdateWidget(ReelText old) {
     super.didUpdateWidget(old);
-    if (!identical(old.pieces, widget.pieces) || old.type.bodyFamily != widget.type.bodyFamily || old.spotlight != widget.spotlight) {
+    if (!identical(old.pieces, widget.pieces) ||
+        old.type.bodyFamily != widget.type.bodyFamily ||
+        old.spotlight != widget.spotlight ||
+        !identical(old.stress, widget.stress)) {
       _fitKey = null;
     }
   }
@@ -1121,13 +1064,17 @@ class _ReelTextState extends State<ReelText> {
   Widget _scrollable(Widget column) => NotificationListener<ScrollNotification>(
         onNotification: (n) {
           if (n is OverscrollNotification) {
+            // Once per drag: pulling on past the end turns one reel, not two.
+            if (_turned) return false;
             _overscroll += n.overscroll;
             if (_overscroll.abs() > 48) {
+              _turned = true;
               widget.onOverscroll(_overscroll > 0 ? 1 : -1);
               _overscroll = 0;
             }
           } else if (n is ScrollEndNotification) {
             _overscroll = 0;
+            _turned = false;
           }
           return false;
         },
@@ -1510,63 +1457,6 @@ class _RailButton extends StatelessWidget {
           Text(label, style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700, shadows: shadow)),
         ]),
       ),
-    );
-  }
-}
-
-/// What a swipe will do, revealed beside the reel: the badge grows as the
-/// swipe goes on and fills in (in the scene's text colour) once letting go
-/// will act.
-class _SwipeHint extends StatelessWidget {
-  const _SwipeHint({
-    required this.saving,
-    required this.saved,
-    required this.reveal,
-    required this.ink,
-    required this.fill,
-    required this.shadows,
-  });
-
-  /// Left swipe (save) rather than right (share).
-  final bool saving;
-  final bool saved;
-
-  /// 0 → 1 as the swipe nears the point where it acts.
-  final double reveal;
-  final Color ink;
-
-  /// The icon's colour once the badge is filled (the opposite shade).
-  final Color fill;
-  final List<Shadow>? shadows;
-
-  @override
-  Widget build(BuildContext context) {
-    final armed = reveal >= 1;
-    final iconColor = armed ? fill : ink;
-    final label = saving ? (saved ? tr('Unsave') : tr('Save')) : tr('Share');
-    return AnimatedScale(
-      scale: armed ? 1.12 : 0.7 + 0.3 * reveal,
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOutBack,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          width: 56,
-          height: 56,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: armed ? ink : const Color(0x00000000),
-            border: Border.all(color: ink, width: 2),
-          ),
-          child: saving
-              ? Icon(saved ? Icons.bookmark_remove_rounded : (armed ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
-                  color: iconColor, shadows: armed ? null : shadows)
-              : ShareArrowIcon(color: iconColor, shadows: armed ? null : shadows),
-        ),
-        const SizedBox(height: 6),
-        Text(label, style: TextStyle(color: ink, fontWeight: FontWeight.w700, shadows: shadows)),
-      ]),
     );
   }
 }

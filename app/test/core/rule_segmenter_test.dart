@@ -51,6 +51,27 @@ void main() {
     expect(cardsWithQuote, hasLength(1));
   });
 
+  test('a card never stops in mid-thought: after a colon, before a lower-case run-on, between a question and its answer', () {
+    String sids(List<String> ids) => ids.join(',');
+    // Snack cards hold about 30 words; every sentence here is 10 or so.
+    final chapter = Chapter(
+      index: 0,
+      title: 'T',
+      blocks: buildBlocks(0, [
+        const RawBlock(BlockType.paragraph,
+            'She walked down the long hall for a while. The doors were all locked and very tall. And then she saw it at last: '
+            'A tiny golden key lay on the glass table. It was far too small for any of the doors.'),
+        const RawBlock(BlockType.dialogue, '“Who are you, and where do you come from?”'),
+        const RawBlock(BlockType.dialogue, '“I hardly know, sir, just at present,” she replied quite softly.'),
+        const RawBlock(BlockType.paragraph, 'The Caterpillar looked at her for a long while without a word.'),
+      ]),
+    );
+    final cards = const RuleSegmenter(length: CardLength.snack).segment(chapter).cards;
+    final ends = {for (final c in cards) c.endSid};
+    expect(ends, isNot(contains('c0.b0.s2')), reason: 'never right after "…she saw it at last:" (${cards.map((c) => sids(c.sentenceIds)).join(' | ')})');
+    expect(ends, isNot(contains('c0.b1.s0')), reason: 'a question asked aloud keeps its answer');
+  });
+
   test('scene breaks are strong cut points and are not part of any card', () {
     final para = List.filled(9, 'The night was quiet and the road was long.').join(' ');
     final chapter = Chapter(
