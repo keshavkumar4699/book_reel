@@ -13,6 +13,7 @@ import '../../core/share/quote_limit.dart';
 import '../../data/api_client.dart';
 import '../../services/gallery.dart';
 import '../../ui/kit.dart';
+import '../../ui/scenes.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../../l10n/l10n.dart';
@@ -122,7 +123,15 @@ typedef ShareStat = (String value, String label, KitHue kind);
 /// Reading progress to share, Strava-style: a headline, what it was about,
 /// and the figures (cards, words, time, streak…) in a grid.
 class ProgressShare extends ShareContent {
-  const ProgressShare({required this.headline, this.lines = const [], this.emoji = '📚', this.subtitle, this.stats = const [], this.book});
+  const ProgressShare({
+    required this.headline,
+    this.lines = const [],
+    this.emoji = '📚',
+    this.subtitle,
+    this.stats = const [],
+    this.book,
+    this.room,
+  });
   final String headline;
 
   /// The book, or who's sharing.
@@ -135,6 +144,13 @@ class ProgressShare extends ShareContent {
 
   /// The book being read, its cover on the card.
   final BookMeta? book;
+
+  /// The reading room, pictured on the card (in place of the emoji).
+  final RoomState? room;
+
+  /// The same card with the reading room on it.
+  ProgressShare withRoom(RoomState? room) =>
+      ProgressShare(headline: headline, lines: lines, emoji: emoji, subtitle: subtitle, stats: stats, book: book, room: room);
 
   /// The figures in one line: "24 cards · 3.1k words · 18 min" (a time
   /// carries its own unit).
@@ -554,18 +570,37 @@ class ShareCardArt extends StatelessWidget {
         ]),
       ));
     }
+    final room = p.room;
     final heading = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(p.emoji, style: TextStyle(fontSize: square ? 36 : 48)),
-      SizedBox(height: square ? 8 : 14),
+      if (room == null) ...[
+        Text(p.emoji, style: TextStyle(fontSize: square ? 36 : 48)),
+        SizedBox(height: square ? 8 : 14),
+      ],
       Text(p.headline, style: TextStyle(fontSize: square ? 21 : 26, height: 1.2, color: fg, fontWeight: FontWeight.w600)),
       if (p.subtitle != null) ...[
         const SizedBox(height: 6),
         Text(p.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: muted, fontStyle: FontStyle.italic)),
       ],
     ]);
+    // The reading room: across the top of a tall card, beside the headline on a shorter one.
+    final roomOnTop = aspect == ShareAspect.story;
+    Widget roomPicture() => ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: AspectRatio(aspectRatio: ReadingRoomPainter.aspect, child: CustomPaint(painter: ReadingRoomPainter(room!))),
+        );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (room != null && roomOnTop) ...[
+        SizedBox(width: double.infinity, child: roomPicture()),
+        const SizedBox(height: 22),
+      ],
+      if (room != null && !roomOnTop)
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: heading),
+          const SizedBox(width: 14),
+          SizedBox(width: 128, child: roomPicture()),
+        ])
       // The book being read beside the headline, its cover as on a shelf.
-      if (p.book != null)
+      else if (p.book != null)
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(child: heading),
           const SizedBox(width: 14),

@@ -409,8 +409,10 @@ void main() {
         await app(tester, c, location);
         await shot(tester, name);
         if (name == 'profile') {
-          await tester.scrollUntilVisible(find.text('Liked quotes'), 400, scrollable: find.byType(Scrollable).first);
-          await tester.drag(find.byType(Scrollable).first, const Offset(0, -520));
+          // The page's own scroll (the tabs swipe sideways in a pager around it).
+          final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+          await tester.scrollUntilVisible(find.text('Liked quotes'), 400, scrollable: page);
+          await tester.drag(page, const Offset(0, -520));
           await tester.pump(const Duration(seconds: 1));
           await shot(tester, 'profile-quotes');
         }

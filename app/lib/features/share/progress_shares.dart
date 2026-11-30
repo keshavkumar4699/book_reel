@@ -3,6 +3,7 @@ import '../../core/models/book.dart';
 import '../../data/habit.dart';
 import '../../data/sessions.dart';
 import '../../ui/kit.dart';
+import '../../ui/scenes.dart';
 import 'share_sheet.dart';
 import '../../l10n/l10n.dart';
 
@@ -51,6 +52,7 @@ ProgressShare bookShare({
   required List<ReadingSession> sessions,
   required int streak,
   required int booksFinished,
+  RoomState? room,
 }) {
   final mine = [for (final s in sessions) if (s.bookId == book.id) s];
   final minutes = mine.fold(0.0, (n, s) => n + s.minutes);
@@ -61,6 +63,7 @@ ProgressShare bookShare({
     headline: tr('Finished {title}', {'title': book.title}),
     subtitle: tr('by {author}', {'author': book.author}),
     book: book,
+    room: room,
     stats: [
       (compactCount(book.wordsRead ?? 0), tr('words read'), KitHue.pages),
       ('$cards', trn(cards, 'card', 'cards'), KitHue.activity),

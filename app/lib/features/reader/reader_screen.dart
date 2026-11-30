@@ -40,6 +40,7 @@ import '../../ui/theme.dart';
 import '../../ui/typography.dart';
 import '../../ui/vibes.dart';
 import '../../ui/widgets.dart';
+import '../room/reading_room.dart';
 import '../share/progress_shares.dart';
 import '../share/share_sheet.dart';
 import 'cards/special_cards.dart';
@@ -1489,16 +1490,19 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
           settings: s,
           theme: t,
           type: type,
+          room: meta == null || !(finished || share >= finishedShare) ? null : FinishedBookRoom(book: meta),
           onShare: () {
             final meta = _library.byId(widget.bookId);
             if (meta == null) return;
+            final room = readingRoomOf(ref, listen: false, landed: meta, finishing: true);
             showShareSheet(
               _ui,
               bookShare(
                 book: meta,
                 sessions: ref.read(sessionLogProvider),
                 streak: _habit.displayStreak(),
-                booksFinished: math.max(ref.read(habitProvider).booksFinished, ref.read(libraryProvider).where((b) => b.finishedAt != null).length),
+                booksFinished: math.max(room.finished, ref.read(habitProvider).booksFinished),
+                room: room.picture,
               ),
             );
           },

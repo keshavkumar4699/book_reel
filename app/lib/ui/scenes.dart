@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/settings.dart';
 
+part 'room_scene.dart';
 part 'study_scenes.dart';
 
 // Scenes are painted in two parts so they stay smooth on modest phones:

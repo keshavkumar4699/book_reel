@@ -886,5 +886,52 @@
  "followers": {
   "one": "abonné",
   "other": "abonnés"
+ },
+ "Your week in the reading room": "Votre semaine dans la salle de lecture",
+ "Share how your week went": "Partagez comment s’est passée votre semaine",
+ "It’s on her shelf now": "Il est maintenant sur son étagère",
+ "Your reading room": "Votre salle de lecture",
+ "Read a few cards to light her lamp": "Lisez quelques cartes pour allumer sa lampe",
+ "Welcome back!": "Bon retour !",
+ "Her plant is thirsty: today’s goal waters it": "Sa plante a soif : l’objectif du jour l’arrose",
+ "She kept your place. A few cards light her lamp": "Elle a gardé votre page. Quelques cartes allument sa lampe",
+ "Today’s goal, done ✨": "Objectif du jour atteint ✨",
+ "Her lamp stays lit for the rest of the day": "Sa lampe reste allumée le reste de la journée",
+ "Her lamp grows brighter as you read": "Sa lampe brille davantage à mesure que vous lisez",
+ "She’s waiting for you": "Elle vous attend",
+ "She’s kept your place in {title}": "Elle a gardé votre page dans {title}",
+ "Read today to keep her plant growing": "Lisez aujourd’hui pour que sa plante continue de pousser",
+ "A few cards light her lamp": "Quelques cartes allument sa lampe",
+ "It shows your reading": "Elle reflète votre lecture",
+ "Her lamp": "Sa lampe",
+ "Off until you read today: your first card lights it": "Éteinte jusqu’à ce que vous lisiez aujourd’hui : votre première carte l’allume",
+ "As bright as it gets: today’s goal is done": "Aussi lumineuse que possible : l’objectif du jour est atteint",
+ "Lit, and brighter as you near today’s goal": "Allumée, et plus lumineuse à mesure que vous approchez de l’objectif du jour",
+ "Her plant": "Sa plante",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "Assoiffée pendant votre absence : l’objectif du jour la ravive. Elle ne meurt jamais",
+ "In flower: a streak of 30 days or more": "En fleur : une série de 30 jours ou plus",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "Elle pousse avec votre série : de nouvelles feuilles à 3, 7 et 14 jours, des fleurs à 30",
+ "Her shelf": "Son étagère",
+ "Each book you finish goes on her shelf, in its cover’s colour": "Chaque livre que vous terminez rejoint son étagère, aux couleurs de sa couverture",
+ "While you’re away": "Pendant votre absence",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "Après deux jours d’absence, elle s’endort à son bureau et se réveille à votre retour",
+ "Share your room": "Partager votre salle",
+ "My week in the reading room": "Ma semaine dans la salle de lecture",
+ "{title} is on her shelf now": "{title} est maintenant sur son étagère",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "one": "Un nouveau départ et une nouvelle pousse. Votre record reste de {n} jour",
+  "other": "Un nouveau départ et une nouvelle pousse. Votre record reste de {n} jours"
+ },
+ "{n} more minutes for today’s goal": {
+  "one": "Encore {n} minute pour l’objectif du jour",
+  "other": "Encore {n} minutes pour l’objectif du jour"
+ },
+ "{n} more cards for today’s goal": {
+  "one": "Encore {n} carte pour l’objectif du jour",
+  "other": "Encore {n} cartes pour l’objectif du jour"
+ },
+ "{n} books you’ve finished": {
+  "one": "{n} livre terminé",
+  "other": "{n} livres terminés"
  }
 }

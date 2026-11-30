@@ -886,5 +886,52 @@
  "followers": {
   "one": "फ़ॉलोअर",
   "other": "फ़ॉलोअर"
+ },
+ "Your week in the reading room": "पढ़ने के कमरे में आपका हफ़्ता",
+ "Share how your week went": "शेयर करें कि आपका हफ़्ता कैसा रहा",
+ "It’s on her shelf now": "अब यह उसकी शेल्फ़ पर है",
+ "Your reading room": "आपका पढ़ने का कमरा",
+ "Read a few cards to light her lamp": "उसका लैंप जलाने के लिए कुछ कार्ड पढ़ें",
+ "Welcome back!": "फिर से स्वागत है!",
+ "Her plant is thirsty: today’s goal waters it": "उसका पौधा प्यासा है: आज का लक्ष्य उसे पानी देगा",
+ "She kept your place. A few cards light her lamp": "उसने आपकी जगह संभाल रखी है। कुछ कार्ड उसका लैंप जला देंगे",
+ "Today’s goal, done ✨": "आज का लक्ष्य पूरा ✨",
+ "Her lamp stays lit for the rest of the day": "उसका लैंप आज दिन भर जलता रहेगा",
+ "Her lamp grows brighter as you read": "जैसे-जैसे आप पढ़ते हैं, उसका लैंप और रोशन होता है",
+ "She’s waiting for you": "वह आपका इंतज़ार कर रही है",
+ "She’s kept your place in {title}": "उसने {title} में आपकी जगह संभाल रखी है",
+ "Read today to keep her plant growing": "उसका पौधा बढ़ता रहे, इसके लिए आज पढ़ें",
+ "A few cards light her lamp": "कुछ कार्ड उसका लैंप जला देंगे",
+ "It shows your reading": "यह आपकी पढ़ाई दिखाता है",
+ "Her lamp": "उसका लैंप",
+ "Off until you read today: your first card lights it": "आज पढ़ने तक बंद: आपका पहला कार्ड इसे जला देगा",
+ "As bright as it gets: today’s goal is done": "जितना हो सकता है उतना रोशन: आज का लक्ष्य पूरा हो गया",
+ "Lit, and brighter as you near today’s goal": "जल रहा है, और आज के लक्ष्य के क़रीब पहुँचते ही और रोशन होता है",
+ "Her plant": "उसका पौधा",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "आपके दूर रहने पर प्यासा: आज का लक्ष्य इसे फिर से ताज़ा कर देता है। यह कभी नहीं मरता",
+ "In flower: a streak of 30 days or more": "खिला हुआ: 30 या उससे ज़्यादा दिनों की स्ट्रीक",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "यह आपकी स्ट्रीक के साथ बढ़ता है: 3, 7 और 14 दिनों पर नई पत्तियाँ, 30 पर फूल",
+ "Her shelf": "उसकी शेल्फ़",
+ "Each book you finish goes on her shelf, in its cover’s colour": "आप जो भी किताब पूरी करते हैं, वह अपने कवर के रंग में उसकी शेल्फ़ पर जाती है",
+ "While you’re away": "जब आप दूर हों",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "दो दिन दूर रहने पर वह अपनी मेज़ पर सो जाती है, और आपके लौटने पर जाग जाती है",
+ "Share your room": "अपना कमरा शेयर करें",
+ "My week in the reading room": "पढ़ने के कमरे में मेरा हफ़्ता",
+ "{title} is on her shelf now": "{title} अब उसकी शेल्फ़ पर है",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "one": "नई शुरुआत, और एक नया अंकुर। आपका सबसे अच्छा रिकॉर्ड {n} दिन ही रहेगा",
+  "other": "नई शुरुआत, और एक नया अंकुर। आपका सबसे अच्छा रिकॉर्ड {n} दिन ही रहेगा"
+ },
+ "{n} more minutes for today’s goal": {
+  "one": "आज के लक्ष्य के लिए {n} मिनट और",
+  "other": "आज के लक्ष्य के लिए {n} मिनट और"
+ },
+ "{n} more cards for today’s goal": {
+  "one": "आज के लक्ष्य के लिए {n} कार्ड और",
+  "other": "आज के लक्ष्य के लिए {n} कार्ड और"
+ },
+ "{n} books you’ve finished": {
+  "one": "{n} किताब जो आपने पूरी की",
+  "other": "{n} किताबें जो आपने पूरी कीं"
  }
 }

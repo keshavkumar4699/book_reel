@@ -856,5 +856,48 @@
  "Reading now": "正在读",
  "followers": {
   "other": "粉丝"
+ },
+ "Your week in the reading room": "你在阅读室的一周",
+ "Share how your week went": "分享你这一周的阅读",
+ "It’s on her shelf now": "它已经放上她的书架了",
+ "Your reading room": "你的阅读室",
+ "Read a few cards to light her lamp": "读几张卡片，点亮她的台灯",
+ "Welcome back!": "欢迎回来！",
+ "Her plant is thirsty: today’s goal waters it": "她的植物渴了：完成今天的目标就能浇灌它",
+ "She kept your place. A few cards light her lamp": "她帮你留好了位置。读几张卡片就能点亮她的台灯",
+ "Today’s goal, done ✨": "今天的目标完成了 ✨",
+ "Her lamp stays lit for the rest of the day": "她的台灯今天会一直亮着",
+ "Her lamp grows brighter as you read": "你读得越多，她的台灯越亮",
+ "She’s waiting for you": "她在等你",
+ "She’s kept your place in {title}": "她帮你在《{title}》里留好了位置",
+ "Read today to keep her plant growing": "今天读一读，让她的植物继续生长",
+ "A few cards light her lamp": "读几张卡片就能点亮她的台灯",
+ "It shows your reading": "它展示着你的阅读",
+ "Her lamp": "她的台灯",
+ "Off until you read today: your first card lights it": "今天读书前是熄灭的：读完第一张卡片就会亮起",
+ "As bright as it gets: today’s goal is done": "已经最亮了：今天的目标完成了",
+ "Lit, and brighter as you near today’s goal": "亮着，离今天的目标越近就越亮",
+ "Her plant": "她的植物",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "你不在时它会口渴：完成今天的目标就能让它恢复精神。它永远不会枯死",
+ "In flower: a streak of 30 days or more": "开花了：连续 30 天或以上",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "它随你的连续天数生长：3、7、14 天长出新叶，30 天开花",
+ "Her shelf": "她的书架",
+ "Each book you finish goes on her shelf, in its cover’s colour": "你读完的每本书都会以封面的颜色放上她的书架",
+ "While you’re away": "你不在的时候",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "你离开两天后，她会趴在书桌上睡着，等你回来时醒来",
+ "Share your room": "分享你的阅读室",
+ "My week in the reading room": "我在阅读室的一周",
+ "{title} is on her shelf now": "《{title}》已经放上她的书架了",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "other": "重新开始，长出新芽。你的最长纪录仍是 {n} 天"
+ },
+ "{n} more minutes for today’s goal": {
+  "other": "离今天的目标还差 {n} 分钟"
+ },
+ "{n} more cards for today’s goal": {
+  "other": "离今天的目标还差 {n} 张卡片"
+ },
+ "{n} books you’ve finished": {
+  "other": "你读完的 {n} 本书"
  }
 }

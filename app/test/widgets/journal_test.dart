@@ -26,7 +26,8 @@ void main() {
   });
 
   Future<ProviderContainer> open(WidgetTester tester, {FakeServer? server, void Function(ProviderContainer c)? before}) async {
-    tester.view.physicalSize = const Size(1236, 2745);
+    // A tall phone: the feed is below her reading room and today's goal.
+    tester.view.physicalSize = const Size(1236, 4800);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final dir = Directory.systemTemp.createTempSync('today');

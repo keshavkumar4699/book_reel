@@ -946,5 +946,60 @@
   "few": "подписчика",
   "many": "подписчиков",
   "other": "подписчика"
+ },
+ "Your week in the reading room": "Ваша неделя в комнате для чтения",
+ "Share how your week went": "Поделитесь, как прошла неделя",
+ "It’s on her shelf now": "Теперь книга стоит у неё на полке",
+ "Your reading room": "Ваша комната для чтения",
+ "Read a few cards to light her lamp": "Прочитайте несколько карточек, чтобы зажечь её лампу",
+ "Welcome back!": "С возвращением!",
+ "Her plant is thirsty: today’s goal waters it": "Её растение хочет пить: сегодняшняя цель его польёт",
+ "She kept your place. A few cards light her lamp": "Она сохранила ваше место. Несколько карточек зажгут её лампу",
+ "Today’s goal, done ✨": "Цель на сегодня выполнена ✨",
+ "Her lamp stays lit for the rest of the day": "Её лампа горит до конца дня",
+ "Her lamp grows brighter as you read": "Её лампа светит ярче, пока вы читаете",
+ "She’s waiting for you": "Она ждёт вас",
+ "She’s kept your place in {title}": "Она сохранила ваше место в «{title}»",
+ "Read today to keep her plant growing": "Читайте сегодня, чтобы её растение продолжало расти",
+ "A few cards light her lamp": "Несколько карточек зажгут её лампу",
+ "It shows your reading": "Она показывает, как вы читаете",
+ "Her lamp": "Её лампа",
+ "Off until you read today: your first card lights it": "Выключена, пока вы не почитаете сегодня: первая карточка её зажжёт",
+ "As bright as it gets: today’s goal is done": "Ярче некуда: цель на сегодня выполнена",
+ "Lit, and brighter as you near today’s goal": "Горит и становится ярче по мере приближения к цели на сегодня",
+ "Her plant": "Её растение",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "Хочет пить, пока вас нет: сегодняшняя цель его оживит. Оно никогда не погибнет",
+ "In flower: a streak of 30 days or more": "В цвету: серия от 30 дней",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "Растёт вместе с вашей серией: новые листья на 3-й, 7-й и 14-й день, цветы на 30-й",
+ "Her shelf": "Её полка",
+ "Each book you finish goes on her shelf, in its cover’s colour": "Каждая дочитанная книга встаёт на её полку в цвете своей обложки",
+ "While you’re away": "Пока вас нет",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "Если вас нет два дня, она засыпает за столом и просыпается, когда вы возвращаетесь",
+ "Share your room": "Поделиться комнатой",
+ "My week in the reading room": "Моя неделя в комнате для чтения",
+ "{title} is on her shelf now": "«{title}» теперь на её полке",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "one": "Новый старт и новый росток. Ваш рекорд остаётся: {n} день",
+  "few": "Новый старт и новый росток. Ваш рекорд остаётся: {n} дня",
+  "many": "Новый старт и новый росток. Ваш рекорд остаётся: {n} дней",
+  "other": "Новый старт и новый росток. Ваш рекорд остаётся: {n} дня"
+ },
+ "{n} more minutes for today’s goal": {
+  "one": "Ещё {n} минута до цели на сегодня",
+  "few": "Ещё {n} минуты до цели на сегодня",
+  "many": "Ещё {n} минут до цели на сегодня",
+  "other": "Ещё {n} минуты до цели на сегодня"
+ },
+ "{n} more cards for today’s goal": {
+  "one": "Ещё {n} карточка до цели на сегодня",
+  "few": "Ещё {n} карточки до цели на сегодня",
+  "many": "Ещё {n} карточек до цели на сегодня",
+  "other": "Ещё {n} карточки до цели на сегодня"
+ },
+ "{n} books you’ve finished": {
+  "one": "{n} дочитанная книга",
+  "few": "{n} дочитанные книги",
+  "many": "{n} дочитанных книг",
+  "other": "{n} дочитанной книги"
  }
 }

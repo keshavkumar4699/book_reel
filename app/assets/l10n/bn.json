@@ -886,5 +886,52 @@
  "followers": {
   "one": "অনুসারী",
   "other": "অনুসারী"
+ },
+ "Your week in the reading room": "পড়ার ঘরে আপনার সপ্তাহ",
+ "Share how your week went": "আপনার সপ্তাহ কেমন গেল, শেয়ার করুন",
+ "It’s on her shelf now": "এখন এটি তার তাকে",
+ "Your reading room": "আপনার পড়ার ঘর",
+ "Read a few cards to light her lamp": "তার বাতি জ্বালাতে কয়েকটি কার্ড পড়ুন",
+ "Welcome back!": "আবার স্বাগতম!",
+ "Her plant is thirsty: today’s goal waters it": "তার গাছটি তৃষ্ণার্ত: আজকের লক্ষ্য তাকে জল দেবে",
+ "She kept your place. A few cards light her lamp": "সে আপনার জায়গা রেখে দিয়েছে। কয়েকটি কার্ড তার বাতি জ্বালাবে",
+ "Today’s goal, done ✨": "আজকের লক্ষ্য পূরণ ✨",
+ "Her lamp stays lit for the rest of the day": "তার বাতি আজ সারাদিন জ্বলবে",
+ "Her lamp grows brighter as you read": "আপনি যত পড়বেন, তার বাতি তত উজ্জ্বল হবে",
+ "She’s waiting for you": "সে আপনার অপেক্ষায় আছে",
+ "She’s kept your place in {title}": "সে {title}-এ আপনার জায়গা রেখে দিয়েছে",
+ "Read today to keep her plant growing": "তার গাছ বাড়তে থাকুক, তাই আজ পড়ুন",
+ "A few cards light her lamp": "কয়েকটি কার্ড তার বাতি জ্বালাবে",
+ "It shows your reading": "এটি আপনার পড়া দেখায়",
+ "Her lamp": "তার বাতি",
+ "Off until you read today: your first card lights it": "আজ পড়া শুরু না করা পর্যন্ত নেভানো: আপনার প্রথম কার্ডেই জ্বলে উঠবে",
+ "As bright as it gets: today’s goal is done": "সবচেয়ে উজ্জ্বল: আজকের লক্ষ্য পূরণ হয়েছে",
+ "Lit, and brighter as you near today’s goal": "জ্বলছে, আর আজকের লক্ষ্যের যত কাছে যাবেন তত উজ্জ্বল হবে",
+ "Her plant": "তার গাছ",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "আপনি দূরে থাকলে তৃষ্ণার্ত হয়: আজকের লক্ষ্য তাকে সতেজ করে। এটি কখনো মরে না",
+ "In flower: a streak of 30 days or more": "ফুল ফুটেছে: 30 দিন বা তার বেশি স্ট্রিক",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "এটি আপনার স্ট্রিকের সাথে বাড়ে: 3, 7 ও 14 দিনে নতুন পাতা, 30 দিনে ফুল",
+ "Her shelf": "তার তাক",
+ "Each book you finish goes on her shelf, in its cover’s colour": "আপনি যে বইই শেষ করেন, তা মলাটের রঙে তার তাকে জায়গা পায়",
+ "While you’re away": "আপনি দূরে থাকলে",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "দুই দিন দূরে থাকলে সে টেবিলেই ঘুমিয়ে পড়ে, আর আপনি ফিরলে জেগে ওঠে",
+ "Share your room": "আপনার ঘর শেয়ার করুন",
+ "My week in the reading room": "পড়ার ঘরে আমার সপ্তাহ",
+ "{title} is on her shelf now": "{title} এখন তার তাকে",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "one": "নতুন শুরু, নতুন চারা। আপনার সেরা রেকর্ড {n} দিনই থাকছে",
+  "other": "নতুন শুরু, নতুন চারা। আপনার সেরা রেকর্ড {n} দিনই থাকছে"
+ },
+ "{n} more minutes for today’s goal": {
+  "one": "আজকের লক্ষ্যে আর {n} মিনিট",
+  "other": "আজকের লক্ষ্যে আর {n} মিনিট"
+ },
+ "{n} more cards for today’s goal": {
+  "one": "আজকের লক্ষ্যে আর {n}টি কার্ড",
+  "other": "আজকের লক্ষ্যে আর {n}টি কার্ড"
+ },
+ "{n} books you’ve finished": {
+  "one": "আপনার শেষ করা {n}টি বই",
+  "other": "আপনার শেষ করা {n}টি বই"
  }
 }

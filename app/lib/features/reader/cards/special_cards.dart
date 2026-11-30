@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/models/reel_card.dart';
@@ -362,6 +364,7 @@ class MilestoneCardView extends StatelessWidget {
     required this.onShare,
     required this.onDone,
     this.readShare,
+    this.room,
   });
 
   final String bookTitle;
@@ -374,6 +377,9 @@ class MilestoneCardView extends StatelessWidget {
   /// Set when too little of the book was really read for it to count as
   /// finished: the share that was (0–1).
   final double? readShare;
+
+  /// The reading room, the book landing on her shelf (a finished book).
+  final Widget? room;
 
   @override
   Widget build(BuildContext context) {
@@ -406,13 +412,21 @@ class MilestoneCardView extends StatelessWidget {
       theme: theme,
       bare: true,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('🎉', style: TextStyle(fontSize: 64)),
+        // The room, as large as a short phone leaves room for (a quarter of its height).
+        if (room case final room?)
+          ConstrainedBox(constraints: BoxConstraints(maxWidth: math.min(340, MediaQuery.sizeOf(context).height * 0.26 * 1.6)), child: room)
+        else
+          const Text('🎉', style: TextStyle(fontSize: 64)),
         const SizedBox(height: 16),
         Text(tr('You finished'), style: _serif(type, theme, scale: 0.9, color: theme.muted)),
         const SizedBox(height: 8),
         Text(bookTitle,
             textAlign: TextAlign.center,
             style: type.display(color: theme.spot, size: (settings.fontSize * 1.8).clamp(28.0, 48.0), shadows: theme.textShadows)),
+        if (room != null) ...[
+          const SizedBox(height: 8),
+          Text(tr('It’s on her shelf now'), textAlign: TextAlign.center, style: _serif(type, theme, scale: 0.8, color: theme.muted)),
+        ],
         const SizedBox(height: 32),
         KitButton(label: tr('Share'), leading: const ShareArrowIcon(), onPressed: onShare),
         const SizedBox(height: 8),

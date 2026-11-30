@@ -14,6 +14,7 @@ import '../../ui/kit.dart';
 import '../../ui/widgets.dart';
 import '../profile/profile_screen.dart';
 import '../reader/goal_setup_sheet.dart';
+import '../room/reading_room.dart';
 import '../share/progress_shares.dart';
 import '../share/share_sheet.dart';
 import 'feed.dart';
@@ -118,6 +119,23 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
         KitIconButton(icon: Icons.settings_rounded, semanticLabel: tr('Settings'), onPressed: () => context.push('/settings')),
       ],
       children: [
+        // Her reading room, first: it shows your reading (the stats below
+        // say it in figures).
+        const Padding(padding: EdgeInsets.only(top: 6), child: ReadingRoomCard()),
+        // Sundays: the week, to share.
+        if (DateTime.now().weekday == DateTime.sunday) ...[
+          const SizedBox(height: 6),
+          KitPanel(
+            padding: EdgeInsets.zero,
+            child: KitRow(
+              icon: Icons.auto_awesome_rounded,
+              hue: KitHue.growth,
+              title: tr('Your week in the reading room'),
+              subtitle: tr('Share how your week went'),
+              onTap: () => shareReadingRoom(context, ref),
+            ),
+          ),
+        ],
         // Today's goal (blue as it fills, green once met) and the streak
         // (green), each on the light shade of its colour.
         Padding(

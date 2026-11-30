@@ -886,5 +886,52 @@
  "followers": {
   "one": "seguidor",
   "other": "seguidores"
+ },
+ "Your week in the reading room": "Sua semana na sala de leitura",
+ "Share how your week went": "Compartilhe como foi sua semana",
+ "It’s on her shelf now": "Agora ele está na estante dela",
+ "Your reading room": "Sua sala de leitura",
+ "Read a few cards to light her lamp": "Leia alguns cartões para acender a luminária dela",
+ "Welcome back!": "Que bom ter você de volta!",
+ "Her plant is thirsty: today’s goal waters it": "A planta dela está com sede: a meta de hoje a rega",
+ "She kept your place. A few cards light her lamp": "Ela guardou seu lugar. Alguns cartões acendem a luminária dela",
+ "Today’s goal, done ✨": "Meta de hoje cumprida ✨",
+ "Her lamp stays lit for the rest of the day": "A luminária dela fica acesa pelo resto do dia",
+ "Her lamp grows brighter as you read": "A luminária dela brilha mais conforme você lê",
+ "She’s waiting for you": "Ela está esperando por você",
+ "She’s kept your place in {title}": "Ela guardou seu lugar em {title}",
+ "Read today to keep her plant growing": "Leia hoje para a planta dela continuar crescendo",
+ "A few cards light her lamp": "Alguns cartões acendem a luminária dela",
+ "It shows your reading": "Ela mostra a sua leitura",
+ "Her lamp": "A luminária dela",
+ "Off until you read today: your first card lights it": "Apagada até você ler hoje: seu primeiro cartão a acende",
+ "As bright as it gets: today’s goal is done": "No brilho máximo: a meta de hoje foi cumprida",
+ "Lit, and brighter as you near today’s goal": "Acesa, e mais forte conforme você se aproxima da meta de hoje",
+ "Her plant": "A planta dela",
+ "Thirsty while you’re away: today’s goal perks it up. It never dies": "Com sede enquanto você está longe: a meta de hoje a reanima. Ela nunca morre",
+ "In flower: a streak of 30 days or more": "Em flor: uma sequência de 30 dias ou mais",
+ "It grows with your streak: new leaves at 3, 7 and 14 days, flowers at 30": "Ela cresce com a sua sequência: folhas novas aos 3, 7 e 14 dias, flores aos 30",
+ "Her shelf": "A estante dela",
+ "Each book you finish goes on her shelf, in its cover’s colour": "Cada livro que você termina vai para a estante dela, na cor da capa",
+ "While you’re away": "Enquanto você está longe",
+ "After two days away she falls asleep at her desk, and wakes when you come back": "Depois de dois dias longe, ela adormece na escrivaninha e acorda quando você volta",
+ "Share your room": "Compartilhe sua sala",
+ "My week in the reading room": "Minha semana na sala de leitura",
+ "{title} is on her shelf now": "{title} agora está na estante dela",
+ "A fresh start and a new sprout. Your best stays {n} days": {
+  "one": "Um novo começo e um broto novo. Seu recorde continua sendo {n} dia",
+  "other": "Um novo começo e um broto novo. Seu recorde continua sendo {n} dias"
+ },
+ "{n} more minutes for today’s goal": {
+  "one": "Falta {n} minuto para a meta de hoje",
+  "other": "Faltam {n} minutos para a meta de hoje"
+ },
+ "{n} more cards for today’s goal": {
+  "one": "Falta {n} cartão para a meta de hoje",
+  "other": "Faltam {n} cartões para a meta de hoje"
+ },
+ "{n} books you’ve finished": {
+  "one": "{n} livro que você terminou",
+  "other": "{n} livros que você terminou"
  }
 }

@@ -123,6 +123,10 @@ class BookCover extends StatelessWidget {
     Color(0xFF7A4E2D), Color(0xFF2F5D62), Color(0xFF5B3F6E), Color(0xFF8C3B3B), Color(0xFF3D5A80), Color(0xFF4F6D3A),
   ];
 
+  /// The colour of a cover drawn from the title (a book without a cover
+  /// image wears it, and its spine on the reading room's shelf).
+  static Color colorFor(String title) => _palette[title.hashCode.abs() % _palette.length];
+
   @override
   Widget build(BuildContext context) {
     final height = width * 1.5;
@@ -140,7 +144,7 @@ class BookCover extends StatelessWidget {
               ? image
               : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 280), curve: Curves.easeOut, child: image));
     } else {
-      final color = _palette[book.title.hashCode.abs() % _palette.length];
+      final color = colorFor(book.title);
       // Drawn like cover art, at a fixed size: the phone's text size doesn't
       // apply (the cover's label reads the title to screen readers).
       child = MediaQuery.withNoTextScaling(child: Container(

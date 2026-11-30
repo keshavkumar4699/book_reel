@@ -14,10 +14,13 @@ import 'package:book_reel/data/store_provider.dart';
 import 'package:book_reel/features/reader/cards/special_cards.dart';
 import 'package:book_reel/features/reader/cards/text_card.dart';
 import 'package:book_reel/features/reader/reader_screen.dart';
+import 'package:book_reel/features/room/reading_room.dart';
 import 'package:book_reel/services/music.dart';
 import 'package:book_reel/ui/backdrops.dart';
 import 'package:book_reel/ui/kit.dart';
+import 'package:book_reel/ui/scenes.dart';
 import 'package:book_reel/ui/theme.dart';
+import 'package:book_reel/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -361,6 +364,7 @@ void main() {
     expect(c.read(habitProvider).booksFinished, 0);
     expect(find.textContaining('doesn’t count as finished yet'), findsOneWidget);
     expect(find.text('You finished'), findsNothing);
+    expect(find.byType(FinishedBookRoom), findsNothing);
 
     // Mostly read (70 % of its words): back a reel and to the end again, and it counts.
     final total = c.read(libraryProvider).single.wordCount;
@@ -371,5 +375,11 @@ void main() {
     expect(c.read(libraryProvider).single.finishedAt, isNotNull);
     expect(c.read(habitProvider).booksFinished, 1);
     expect(find.text('You finished'), findsOneWidget);
+    // It lands on her shelf: the newest book there, in its cover's colour.
+    expect(find.byType(FinishedBookRoom), findsOneWidget);
+    expect(find.text('It’s on her shelf now'), findsOneWidget);
+    final room = tester.widget<ReadingRoomView>(find.byType(ReadingRoomView)).room;
+    expect(room.shelf.last, BookCover.colorFor(c.read(libraryProvider).single.title));
+    expect(room.mood, RoomMood.celebrating);
   });
 }
