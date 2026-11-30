@@ -12,6 +12,7 @@ import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
 import '../settings/settings_screen.dart' show PlanPicker;
 import 'billing_notice.dart';
+import 'plan_row.dart';
 
 /// The logo's red-orange: the Premium screen's own colours (the rest of the
 /// app keeps them for the flame, the liked heart and badges).
@@ -115,7 +116,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> with TickerProvid
       }
     });
     final offer = billing.offer(Tier.lite, yearly: false);
-    final price = offer?.price ?? '\$${Tier.lite.usdPerMonth.toStringAsFixed(2)}';
+    final price = offer?.price ?? usPrice(Tier.lite);
     final features = liteFeatures();
     return Scaffold(
       backgroundColor: kit.base,
@@ -171,11 +172,11 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> with TickerProvid
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (offer?.trial != null) ...[
-                    Text(tr('Free for {trial}, then {price} a month', {'trial': offer!.trial, 'price': price}),
+                    Text(planTrial(offer!.trial!, price),
                         textAlign: TextAlign.center, style: kit.strong),
                     const SizedBox(height: 10),
                   ],
-                  _StartButton(label: tr('Start Lite'), price: tr('{price} a month', {'price': price}), shine: _idle, busy: billing.busy, onPressed: _start),
+                  _StartButton(label: tr('Start Lite'), price: planPrice(price), shine: _idle, busy: billing.busy, onPressed: _start),
                   const BillingNotice(center: true),
                   const SizedBox(height: 6),
                   Text(

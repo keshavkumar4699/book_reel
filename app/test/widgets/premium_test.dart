@@ -142,6 +142,46 @@ void main() {
     expect(find.byType(PremiumScreen), findsNothing, reason: 'already paying');
   });
 
+  testWidgets('plans read the same everywhere: one row, one way to say a price and a free trial', (tester) async {
+    final server = FakeServer();
+    final play = FakeStore();
+    BillingController.gatewayFactory = () => play;
+    addTearDown(() => BillingController.gatewayFactory = PlayStoreGateway.new);
+    final c = ProviderContainer(overrides: [
+      storeProvider.overrideWithValue(store),
+      apiProvider.overrideWithValue(BookReelApi(baseUrl: 'http://fake', deviceId: 'dev1', httpClient: server.client)),
+    ]);
+    addTearDown(c.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp(theme: buildAppTheme(Kit.appLight), home: const Scaffold(body: SingleChildScrollView(child: PlanPicker()))),
+    ));
+    c.read(billingProvider);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    // As the premium screen says it: "{price} a month", "Free for {trial}, then {price} a month".
+    expect(find.text('Lite · ₹149 a month'), findsOneWidget);
+    expect(find.textContaining('Free for 7 days, then ₹249 a month.'), findsOneWidget, reason: 'Plus has a trial on Play');
+    expect(find.text('Subscribe'), findsNWidgets(4));
+    expect(find.textContaining('/mo'), findsNothing);
+    await tester.tap(find.text('Yearly'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lite · ₹1199 a year'), findsOneWidget);
+    expect(find.textContaining('Free for'), findsNothing, reason: 'no trial on the yearly offers');
+
+    // On Lite: its row is ticked, with nothing to tap; the others switch.
+    c.read(settingsProvider.notifier).update((s) => s.copyWith(tier: Tier.lite));
+    await tester.pumpAndSettle();
+    expect(find.text('Switch'), findsNWidgets(3));
+    await tester.tap(find.text('Lite · ₹1199 a year'));
+    await tester.pump();
+    expect(play.bought, isEmpty);
+    await tester.tap(find.text('Plus · ₹2199 a year'));
+    await tester.pump();
+    expect(play.bought.single.$1.tier, Tier.plus);
+    expect(play.bought.single.$1.yearly, isTrue);
+  });
+
   testWidgets('with Play live: one tap opens Google Play for Lite, monthly; once bought, the screen goes', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;

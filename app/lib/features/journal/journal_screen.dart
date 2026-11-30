@@ -282,7 +282,7 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                         : tr('Each reading session appears here: the book, minutes and cards.'),
                     action: api.enabled
                         ? KitButton.secondary(label: tr('Find people'), onPressed: () => context.push('/people/me?tab=following'))
-                        : null,
+                        : KitButton.secondary(label: tr('Keep reading'), onPressed: () => context.go(current == null ? '/library' : '/read/${current.id}')),
                   ),
                 ]
               : [

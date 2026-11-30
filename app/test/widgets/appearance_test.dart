@@ -123,6 +123,12 @@ void main() {
     expect(find.text('Pick your study vibe'), findsNothing);
     expect(find.text('What do you like to read?'), findsOneWidget, reason: 'straight to interests');
     expect(find.byType(VibeBackground), findsNothing);
+    // Where you are, and the way back (PREMIUM_AUDIT #25).
+    expect(find.text('2 of 2'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scroll books\nlike reels.'), findsOneWidget);
+    expect(find.text('1 of 2'), findsOneWidget);
   });
 
   testWidgets('the reader keeps its picture even when the app is dark', (tester) async {

@@ -60,7 +60,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final List<Widget> children;
     if (!api.enabled) {
       children = [
-        KitEmpty(emoji: '☁️', title: tr('Following needs the Cloro server'), message: tr('Your reading is saved on this phone.')),
+        KitEmpty(emoji: '☁️', title: tr('This needs Cloro online'), message: tr('Your reading is saved on this phone.')),
       ];
     } else {
       final me = ref.watch(socialMeProvider).value;

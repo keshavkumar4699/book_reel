@@ -1043,5 +1043,13 @@
  "{n} files in {folder} couldn’t be opened": {
   "one": "{folder} में {n} फ़ाइल नहीं खुल सकी",
   "other": "{folder} में {n} फ़ाइलें नहीं खुल सकीं"
- }
+ },
+ "{n} of {total}": "{total} में से {n}",
+ "Couldn’t prepare your first book. Try again, or pick one in the Library.": "आपकी पहली किताब तैयार नहीं हो सकी। फिर से कोशिश करें, या लाइब्रेरी में से कोई किताब चुनें।",
+ "Go to Library": "लाइब्रेरी पर जाएँ",
+ "This needs Cloro online": "इसके लिए Cloro का ऑनलाइन होना ज़रूरी है",
+ "{price} a year": "{price} प्रति वर्ष",
+ "Free for {trial}, then {price} a year": "{trial} मुफ़्त, फिर {price} प्रति वर्ष",
+ "{plan} · {price}": "{plan} · {price}",
+ "Your phone is out of space. Free up about {size}, then try again.": "आपके फ़ोन में जगह नहीं बची है। लगभग {size} खाली करें, फिर से कोशिश करें।"
 }

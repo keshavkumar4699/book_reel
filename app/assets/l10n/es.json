@@ -1043,5 +1043,13 @@
  "{n} files in {folder} couldn’t be opened": {
   "one": "No se pudo abrir {n} archivo de {folder}",
   "other": "No se pudieron abrir {n} archivos de {folder}"
- }
+ },
+ "{n} of {total}": "{n} de {total}",
+ "Couldn’t prepare your first book. Try again, or pick one in the Library.": "No se pudo preparar tu primer libro. Inténtalo de nuevo o elige uno en la Biblioteca.",
+ "Go to Library": "Ir a la Biblioteca",
+ "This needs Cloro online": "Esto necesita Cloro en línea",
+ "{price} a year": "{price} al año",
+ "Free for {trial}, then {price} a year": "Gratis durante {trial}, luego {price} al año",
+ "{plan} · {price}": "{plan} · {price}",
+ "Your phone is out of space. Free up about {size}, then try again.": "Tu teléfono no tiene espacio. Libera unos {size} y vuelve a intentarlo."
 }

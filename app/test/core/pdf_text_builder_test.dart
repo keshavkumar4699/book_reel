@@ -1,5 +1,5 @@
 import 'package:book_reel/core/models/book.dart';
-import 'package:book_reel/core/parsing/epub_parser.dart' show ParseException;
+import 'package:book_reel/core/parsing/epub_parser.dart' show ParseException, ParseProblem;
 import 'package:book_reel/core/parsing/pdf_text_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +37,8 @@ void main() {
 
   test('rejects scanned PDFs', () {
     expect(() => buildBookFromPdfPages(['', '', ' ', 'some text here that is long enough'], title: 'T', author: 'A'),
-        throwsA(isA<ParseException>().having((e) => e.message, 'm', contains('scanned'))));
+        throwsA(isA<ParseException>().having((e) => e.message, 'm', contains('scanned')).having((e) => e.problem, 'problem', ParseProblem.scanned)));
+    expect(() => buildBookFromPdfPages(const [], title: 'T', author: 'A'),
+        throwsA(isA<ParseException>().having((e) => e.problem, 'problem', ParseProblem.noText)));
   });
 }

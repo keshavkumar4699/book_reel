@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:book_reel/core/models/reel_card.dart';
@@ -326,5 +328,24 @@ void main() {
     }
     expect(again.doc('half'), isNull, reason: 'a half-written file is ignored');
     expect(again.doc('corrupt'), isNull, reason: 'a corrupt file starts fresh');
+  });
+
+  // Break it on purpose #4 (PREMIUM_AUDIT): a full phone.
+  test('a save that fails (a full phone) neither crashes nor stops the saves after it', () async {
+    final dir = Directory.systemTemp.createTempSync('store_full');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = await JsonStore.open(dir);
+    // The phone won't take the file (its temporary copy can't be written).
+    final blocker = Directory('${dir.path}/notes.json.tmp')..createSync();
+    unawaited(store.saveDoc('notes', {'v': 1})); // nobody waits: no uncaught error
+    final waited = store.saveDoc('notes', {'v': 2});
+    await expectLater(waited, throwsA(isA<FileSystemException>()), reason: 'one who waits hears of it');
+    await store.flush();
+    expect(store.doc('notes'), {'v': 2}, reason: 'kept on the phone’s memory meanwhile');
+
+    blocker.deleteSync();
+    await store.saveDoc('notes', {'v': 3});
+    expect(jsonDecode(File('${dir.path}/notes.json').readAsStringSync()), {'v': 3});
+    expect((await JsonStore.open(dir)).doc('notes'), {'v': 3});
   });
 }

@@ -4,7 +4,32 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:book_reel/core/models/book.dart';
 import 'package:book_reel/core/parsing/epub_parser.dart';
+import 'package:book_reel/core/segmentation/rule_segmenter.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// A long book: [chapters] chapters of [paragraphs] paragraphs (86 words each).
+Uint8List longEpub({required int chapters, required int paragraphs}) {
+  final archive = Archive()
+    ..addFile(ArchiveFile.string('mimetype', 'application/epub+zip'))
+    ..addFile(ArchiveFile.string('META-INF/container.xml', '<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>'));
+  final manifest = StringBuffer(), spine = StringBuffer();
+  const para = 'The river ran slowly past the mill, and the miller watched it turn the great wheel again. '
+      'Nobody in the village could remember a summer so dry, or a harvest so thin and late. '
+      'Still the children ran along the bank each evening, calling to the boats that never came. '
+      'Their mother waited by the door with the lamp, and the dog slept on the warm stones. '
+      'Far away, a bell rang for the last time that day, and the stars came out one by one.';
+  final body = List.filled(paragraphs, '<p>$para</p>').join();
+  for (var i = 1; i <= chapters; i++) {
+    manifest.write('<item id="c$i" href="c$i.xhtml" media-type="application/xhtml+xml"/>');
+    spine.write('<itemref idref="c$i"/>');
+    archive.addFile(ArchiveFile.string('c$i.xhtml', '<html><body><h1>Chapter $i</h1>$body</body></html>'));
+  }
+  archive.addFile(ArchiveFile.string('content.opf', '''<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>The Long River</dc:title><dc:creator>A. Writer</dc:creator><dc:language>en</dc:language></metadata>
+<manifest>$manifest</manifest><spine>$spine</spine></package>'''));
+  return Uint8List.fromList(ZipEncoder().encode(archive));
+}
 
 void main() {
   test('parses the bundled starter EPUB', () {
@@ -59,8 +84,28 @@ void main() {
     expect(const EpubParser().parse(File('assets/books/alice.epub').readAsBytesSync()).subjects, isEmpty);
   });
 
+  // Break it on purpose #7 (PREMIUM_AUDIT): a 2,000-page book, with chapters
+  // and without. (Both run off the screen's thread in the app: parsed at
+  // import, cut once on first open, then kept.)
+  test('a 2,000-page book parses whole, and every word lands on a card, with chapters or without', () {
+    for (final (chapters, paragraphs) in [(150, 50), (1, 7500)]) {
+      final book = const EpubParser().parse(longEpub(chapters: chapters, paragraphs: paragraphs)).content;
+      expect(book.chapters, hasLength(chapters));
+      expect(book.wordCount, greaterThan(600000), reason: 'about 2,000 pages');
+      var cards = 0;
+      for (final chapter in book.chapters) {
+        final cut = const RuleSegmenter().segment(chapter);
+        expect(cut.cards, isNotEmpty, reason: chapter.title);
+        cards += cut.cards.length;
+      }
+      expect(cards, 7500, reason: '$chapters chapters: the same words, cut the same');
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('rejects non-EPUB data and DRM-encrypted books', () {
-    expect(() => const EpubParser().parse(Uint8List.fromList([1, 2, 3])), throwsA(isA<ParseException>()));
+    // Break it on purpose (PREMIUM_AUDIT §3): each kind of bad file says which it is, for words and a next step.
+    expect(() => const EpubParser().parse(Uint8List.fromList([1, 2, 3])),
+        throwsA(isA<ParseException>().having((e) => e.problem, 'problem', anyOf(ParseProblem.notBook, ParseProblem.damaged))));
 
     final archive = Archive()
       ..addFile(ArchiveFile.string('mimetype', 'application/epub+zip'))
@@ -68,6 +113,6 @@ void main() {
           '<encryption><EncryptedData><EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></EncryptedData></encryption>'));
     final drm = Uint8List.fromList(ZipEncoder().encode(archive));
     expect(() => const EpubParser().parse(drm),
-        throwsA(isA<ParseException>().having((e) => e.message, 'message', contains('DRM'))));
+        throwsA(isA<ParseException>().having((e) => e.message, 'message', contains('DRM')).having((e) => e.problem, 'problem', ParseProblem.drm)));
   });
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// Offline-first local storage.
 ///
 /// Small documents (settings, library index, notebook, habit data) are loaded
@@ -64,6 +66,10 @@ class JsonStore {
     }
   }
 
+  /// Writes after the one before for the same file, whether or not that one
+  /// went through: a save that fails (a full phone) doesn't stop the ones
+  /// after it, and the latest copy lands once there's room again. A caller
+  /// that waits hears of the failure; one that doesn't, isn't crashed by it.
   Future<void> _write(String path, String contents, String key) {
     final previous = _pending[key] ?? Future<void>.value();
     final next = previous.then((_) async {
@@ -71,12 +77,15 @@ class JsonStore {
       await tmp.writeAsString(contents, flush: true);
       await tmp.rename(path);
     });
-    _pending[key] = next.whenComplete(() {
-      if (identical(_pending[key], next)) _pending.remove(key);
+    final settled = next.then<void>((_) {}, onError: (Object e) => debugPrint('Couldn’t save $key: $e'));
+    _pending[key] = settled;
+    settled.whenComplete(() {
+      if (identical(_pending[key], settled)) _pending.remove(key);
     });
     return next;
   }
 
-  /// Waits for all pending writes (used by tests and before app exit).
+  /// Waits for all pending writes (used by tests and before app exit); a
+  /// failed one doesn't throw here.
   Future<void> flush() => Future.wait(_pending.values.toList());
 }

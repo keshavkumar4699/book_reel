@@ -725,7 +725,14 @@ class _BooksSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kit = Kit.of(context);
-    if (books.isEmpty) return KitEmpty(emoji: '📚', title: tr('No books yet'), message: tr('Import a book from the Library.'));
+    if (books.isEmpty) {
+      return KitEmpty(
+        emoji: '📚',
+        title: tr('No books yet'),
+        message: tr('Import a book from the Library.'),
+        action: KitButton.secondary(label: tr('Open Library'), onPressed: () => context.go('/library')),
+      );
+    }
     final reading = [for (final b in books) if (b.finishedAt == null) b]
       ..sort((a, b) => (b.lastReadAt ?? DateTime(0)).compareTo(a.lastReadAt ?? DateTime(0)));
     final finished = [for (final b in books) if (b.finishedAt != null) b]..sort((a, b) => b.finishedAt!.compareTo(a.finishedAt!));
@@ -873,7 +880,12 @@ class _LikedQuotes extends StatelessWidget {
   Widget build(BuildContext context) {
     final kit = Kit.of(context);
     if (quotes.isEmpty) {
-      return KitEmpty(emoji: '❤️', title: tr('No liked quotes yet'), message: tr('Double-tap a reel you love, and its words show up here.'));
+      return KitEmpty(
+        emoji: '❤️',
+        title: tr('No liked quotes yet'),
+        message: tr('Double-tap a reel you love, and its words show up here.'),
+        action: KitButton.secondary(label: tr('Keep reading'), onPressed: () => context.go('/reading')),
+      );
     }
     // On the amber of lines you keep; the like's red only on its heart (3:1
     // on the light and the dark shade alike).

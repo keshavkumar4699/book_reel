@@ -1195,5 +1195,13 @@
   "few": "تعذّر فتح {n} ملفات في {folder}",
   "many": "تعذّر فتح {n} ملفًا في {folder}",
   "other": "تعذّر فتح {n} ملف في {folder}"
- }
+ },
+ "{n} of {total}": "{n} من {total}",
+ "Couldn’t prepare your first book. Try again, or pick one in the Library.": "تعذّر تجهيز كتابك الأول. حاول مجددًا، أو اختر كتابًا من المكتبة.",
+ "Go to Library": "انتقل إلى المكتبة",
+ "This needs Cloro online": "يحتاج هذا إلى اتصال Cloro بالإنترنت",
+ "{price} a year": "{price} سنويًا",
+ "Free for {trial}, then {price} a year": "مجانًا لمدة {trial}، ثم {price} سنويًا",
+ "{plan} · {price}": "{plan} · {price}",
+ "Your phone is out of space. Free up about {size}, then try again.": "لا توجد مساحة كافية في هاتفك. حرّر نحو {size}، ثم حاول مجددًا."
 }

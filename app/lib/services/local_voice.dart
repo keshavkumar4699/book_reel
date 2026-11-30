@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'on_device_ai.dart' show LocalCancel, formatBytes;
+import 'out_of_space.dart';
 import '../l10n/l10n.dart';
 
 /// The natural voice on the phone: Kokoro (82M parameters, Apache 2.0), run
@@ -206,7 +207,15 @@ class LocalVoiceController extends Notifier<LocalVoiceState> {
       if (!ref.mounted) return;
       state = cancel.cancelled
           ? const LocalVoiceState(phase: LocalVoicePhase.absent)
-          : LocalVoiceState(phase: LocalVoicePhase.failed, message: tr('The download stopped. Try again, ideally on Wi-Fi.'), details: _short(e));
+          : LocalVoiceState(
+              phase: LocalVoicePhase.failed,
+              // A full phone isn't the connection's fault: say what to free.
+              message: isOutOfSpace(e)
+                  ? tr('Your phone is out of space. Free up about {size}, then try again.',
+                      {'size': formatBytes(LocalVoiceModel.downloadBytes + LocalVoiceModel.installedBytes)})
+                  : tr('The download stopped. Try again, ideally on Wi-Fi.'),
+              details: _short(e),
+            );
     } finally {
       if (identical(_download, cancel)) _download = null;
     }

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/settings_provider.dart';
 import '../l10n/l10n.dart';
+import 'out_of_space.dart';
 
 /// On-device AI for the Free plan (DESIGN.md §4.3, IMPLEMENTATION_PLAN.md
 /// Phase 8): a small open-weight language model, downloaded once, that writes
@@ -333,7 +334,9 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
               phase: LocalAiPhase.failed,
               profile: profile,
               model: model,
-              message: tr('The download stopped ({error}). Try again, ideally on Wi-Fi.', {'error': _short(e)}),
+              message: isOutOfSpace(e)
+                  ? tr('Your phone is out of space. Free up about {size}, then try again.', {'size': formatBytes(model.sizeBytes + headroom)})
+                  : tr('The download stopped ({error}). Try again, ideally on Wi-Fi.', {'error': _short(e)}),
             );
     } finally {
       if (identical(_download, cancel)) _download = null;

@@ -225,6 +225,8 @@ void main() {
     expect(colour('30 min', 'reading time'), kit.hue(KitHue.time));
     expect(figure('1', 'reading day'), findsOneWidget);
     expect(colour('1', 'reading day'), kit.growth);
+    await tester.ensureVisible(find.text('This year'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('This year'));
     await tester.pumpAndSettle();
     expect(figure('30 min', 'reading time'), findsOneWidget, reason: 'the day last year is not in it');
@@ -266,6 +268,9 @@ void main() {
     expect(shown(), ['Quote 8', 'Quote 7', 'Quote 6', 'Quote 5', 'Quote 4', 'Quote 3'], reason: 'two rows, the newest first');
     expect(find.bySemanticsLabel('Quote 8. Walden'), findsOneWidget);
 
+    // Fully on screen first: the page above it can still be settling.
+    await tester.ensureVisible(find.text('View all 8'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('View all 8'));
     await tester.pumpAndSettle();
     expect(shown(), hasLength(8), reason: 'all of them, in place');

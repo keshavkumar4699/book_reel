@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/book.dart';
 import '../../data/library.dart';
 import '../../data/settings.dart';
 import '../../data/settings_provider.dart';
@@ -24,19 +25,49 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final Set<String> _interests = {};
   bool _starting = false;
 
+  /// The first book couldn't be prepared: said, with Try again and the Library.
+  bool _failed = false;
+
   static const _options = readingGenres;
 
   Future<void> _start() async {
-    setState(() => _starting = true);
+    setState(() {
+      _starting = true;
+      _failed = false;
+    });
     final library = ref.read(libraryProvider.notifier);
-    final starter = await library.ensureStarterBook() ?? library.current;
-    ref.read(settingsProvider.notifier).update(
-          (s) => s.copyWith(onboardingDone: true, interests: _interests.toList()),
-        );
+    BookMeta? starter;
+    try {
+      starter = await library.ensureStarterBook() ?? library.current;
+    } catch (e) {
+      debugPrint('Starter book: $e');
+      if (mounted) {
+        setState(() {
+          _starting = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+    _finish();
     if (!mounted) return;
     // Straight into the first book, in the Reading tab.
     context.go(starter != null ? '/read/${starter.id}' : '/library');
   }
+
+  void _finish() => ref.read(settingsProvider.notifier).update(
+        (s) => s.copyWith(onboardingDone: true, interests: _interests.toList()),
+      );
+
+  /// Where you are: a way back, and which step of how many.
+  Widget _top(Kit kit, {required bool back}) => Row(children: [
+        if (back)
+          KitIconButton(icon: Icons.arrow_back_rounded, semanticLabel: tr('Back'), glass: false, onPressed: () => setState(() => _step = 0))
+        else
+          const SizedBox(height: 48),
+        const Spacer(),
+        Text(tr('{n} of {total}', {'n': _step + 1, 'total': 2}), style: kit.caption),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +79,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final steps = [
       // 1. Welcome
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _top(kit, back: false),
         const Spacer(),
         const CloroLogo(size: 56, wordmark: true),
         const SizedBox(height: 28),
@@ -59,6 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ]),
       // 2. Interests
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _top(kit, back: !_starting),
         const Spacer(),
         Text(tr('What do you like to read?'), style: titleStyle),
         const SizedBox(height: 8),
@@ -76,7 +109,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ),
         ]),
         const SizedBox(height: 28),
-        primary(_starting ? tr('Preparing your first cards…') : tr('Start reading'), _starting ? null : _start),
+        if (_failed) ...[
+          Text(tr('Couldn’t prepare your first book. Try again, or pick one in the Library.'), style: kit.body.copyWith(color: kit.danger)),
+          const SizedBox(height: 12),
+        ],
+        primary(_starting ? tr('Preparing your first cards…') : (_failed ? tr('Try again') : tr('Start reading')), _starting ? null : _start),
+        if (_failed) ...[
+          const SizedBox(height: 8),
+          KitButton.ghost(
+            label: tr('Go to Library'),
+            expand: true,
+            onPressed: () {
+              _finish();
+              context.go('/library');
+            },
+          ),
+        ],
       ]),
     ];
 

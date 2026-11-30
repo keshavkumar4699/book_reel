@@ -43,6 +43,7 @@ class FakeRuntime implements LocalModelRuntime {
   final uninstalled = <String>[];
   Completer<void>? gate;
   bool failOpen = false;
+  Object? failInstall;
   int opens = 0;
   ScriptedLlm llm = ScriptedLlm((p) => p);
 
@@ -53,6 +54,7 @@ class FakeRuntime implements LocalModelRuntime {
   Future<void> install(LocalModelOption model, {required void Function(int percent) onProgress, required LocalCancel cancel}) async {
     onProgress(10);
     if (gate != null) await gate!.future;
+    if (failInstall != null) throw failInstall!;
     if (cancel.cancelled) throw StateError('cancelled');
     onProgress(100);
     installed.add(model.id);
@@ -257,6 +259,19 @@ void main() {
     await c.read(onDeviceAiProvider.notifier).download(localModels[0]);
     expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.failed);
     expect(c.read(onDeviceAiProvider).message, contains('Not enough free space'));
+    expect(runtime.installed, isEmpty);
+  });
+
+  // Break it on purpose #4 (PREMIUM_AUDIT): the phone fills up mid-download.
+  test('the phone fills up mid-download: says what to free, not to find Wi-Fi', () async {
+    probe.profile = const DeviceProfile(supported: true, totalRamBytes: 6 * gb, freeBytes: 0); // unknown: no check first
+    runtime.failInstall = const FileSystemException('Write failed', '/data/model.part', OSError('No space left on device', 28));
+    final c = container();
+    c.read(onDeviceAiProvider);
+    await settle();
+    await c.read(onDeviceAiProvider.notifier).download(localModels[0]);
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.failed);
+    expect(c.read(onDeviceAiProvider).message, 'Your phone is out of space. Free up about 545 MB, then try again.');
     expect(runtime.installed, isEmpty);
   });
 }

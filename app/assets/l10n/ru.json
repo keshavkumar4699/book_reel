@@ -1119,5 +1119,13 @@
   "few": "В папке {folder} не удалось открыть {n} файла",
   "many": "В папке {folder} не удалось открыть {n} файлов",
   "other": "В папке {folder} не удалось открыть {n} файла"
- }
+ },
+ "{n} of {total}": "{n} из {total}",
+ "Couldn’t prepare your first book. Try again, or pick one in the Library.": "Не удалось подготовить вашу первую книгу. Попробуйте ещё раз или выберите книгу в Библиотеке.",
+ "Go to Library": "В Библиотеку",
+ "This needs Cloro online": "Для этого нужен Cloro онлайн",
+ "{price} a year": "{price} в год",
+ "Free for {trial}, then {price} a year": "Бесплатно {trial}, затем {price} в год",
+ "{plan} · {price}": "{plan} · {price}",
+ "Your phone is out of space. Free up about {size}, then try again.": "На телефоне закончилось место. Освободите около {size} и попробуйте ещё раз."
 }

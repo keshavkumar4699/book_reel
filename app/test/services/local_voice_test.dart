@@ -137,6 +137,17 @@ void main() {
     expect(again.read(localVoiceProvider).details, contains('connection reset'), reason: 'the technical words, behind Copy details');
   });
 
+  // Break it on purpose #4 (PREMIUM_AUDIT): the phone fills up mid-download.
+  test('a full phone: the download says what to free, not to find Wi-Fi', () async {
+    c.read(localVoiceProvider);
+    await settle();
+    installer.failWith = const FileSystemException('Write failed', '/data/voice.tar.bz2.part', OSError('No space left on device', 28));
+    await c.read(localVoiceProvider.notifier).download();
+    expect(c.read(localVoiceProvider).phase, LocalVoicePhase.failed);
+    expect(c.read(localVoiceProvider).message, 'Your phone is out of space. Free up about 244 MB, then try again.');
+    expect(c.read(localVoiceProvider).details, contains('No space left'));
+  });
+
   test('the real installer: resumes a cut download, unpacks off the main thread, keeps English only', () async {
     final archive = fakeArchive();
     final requests = <String?>[];

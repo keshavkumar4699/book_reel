@@ -72,6 +72,22 @@ void main() {
       expect(s.best, 3);
     });
 
+    // Break it on purpose #9 (PREMIUM_AUDIT).
+    test('two missed days with one freeze left, then three: fresh starts, the best kept', () {
+      var s = engine.recordGoalMet(const StreakState(), day(0));
+      s = engine.recordGoalMet(s, day(1));
+      expect((s.current, s.freezesLeft), (2, 1));
+      expect(engine.displayStreak(s, day(3)), 2, reason: 'one missed day: the freeze still covers it');
+      expect(engine.displayStreak(s, day(4)), 0, reason: 'two missed days: more than the one freeze');
+      s = engine.recordGoalMet(s, day(4));
+      expect((s.current, s.best, s.freezesLeft), (1, 2, 1), reason: 'a fresh start; the freeze isn’t spent on a lost cause');
+      expect(s.frozenDates, isEmpty);
+      s = engine.recordGoalMet(s, day(5));
+      s = engine.recordGoalMet(s, day(9)); // three missed (Sun, Mon, Tue), with the new week's one freeze
+      expect((s.current, s.best), (1, 2));
+      expect(s.frozenDates, isEmpty);
+    });
+
     test('freezes refill each week', () {
       var s = engine.recordGoalMet(const StreakState(), day(0));
       s = engine.recordGoalMet(s, day(2)); // uses this week's freeze

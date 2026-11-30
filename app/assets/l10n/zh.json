@@ -1005,5 +1005,13 @@
  },
  "{n} files in {folder} couldn’t be opened": {
   "other": "{folder} 中有 {n} 个文件无法打开"
- }
+ },
+ "{n} of {total}": "第 {n} 步，共 {total} 步",
+ "Couldn’t prepare your first book. Try again, or pick one in the Library.": "无法准备你的第一本书。请重试，或在书库中选一本。",
+ "Go to Library": "前往书库",
+ "This needs Cloro online": "此功能需要 Cloro 联网",
+ "{price} a year": "每年 {price}",
+ "Free for {trial}, then {price} a year": "免费 {trial}，之后每年 {price}",
+ "{plan} · {price}": "{plan} · {price}",
+ "Your phone is out of space. Free up about {size}, then try again.": "手机存储空间已满。请释放约 {size} 空间，然后重试。"
 }

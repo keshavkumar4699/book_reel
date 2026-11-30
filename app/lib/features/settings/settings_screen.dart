@@ -13,6 +13,7 @@ import '../../data/settings_provider.dart';
 import '../../data/sync_service.dart';
 import '../journal/feed.dart' show timeAgoShort;
 import '../premium/billing_notice.dart';
+import '../premium/plan_row.dart';
 import '../../data/allowances.dart';
 import '../../data/api_client.dart';
 import '../../services/account.dart';
@@ -1032,14 +1033,6 @@ class CardSettings extends ConsumerWidget {
 class PlanPicker extends ConsumerStatefulWidget {
   const PlanPicker({super.key});
 
-  static String blurb(Tier t) => switch (t) {
-        Tier.free => tr('Cards cut on your phone. Every scene, sound and streak.'),
-        Tier.lite => tr('Claude Haiku reads your books: AI emphasis, Auto scenes and book fonts.'),
-        Tier.plus => tr('Claude Sonnet: sharper cuts, recaps and quick checks.'),
-        Tier.pro => tr('Claude Opus: the deepest reading of dense and difficult books.'),
-        Tier.scholar => tr('Claude Fable: our most capable model, for the books that matter most.'),
-      };
-
   @override
   ConsumerState<PlanPicker> createState() => _PlanPickerState();
 }
@@ -1058,11 +1051,10 @@ class _PlanPickerState extends ConsumerState<PlanPicker> {
         if (s.tier.paid) const PlanAllowances(),
         KitGroup(children: [
           for (final t in Tier.values)
-            KitRow(
-              title: t.paid ? tr('{plan} · \${price}/mo', {'plan': t.label, 'price': t.usdPerMonth.toStringAsFixed(2)}) : tr('Free'),
-              subtitle: PlanPicker.blurb(t),
-              selected: s.tier == t,
-              chevron: false,
+            PlanRow(
+              tier: t,
+              price: t.paid ? usPrice(t) : null,
+              current: s.tier == t,
               onTap: () => ref.read(settingsProvider.notifier).update((x) => x.copyWith(tier: t)),
             ),
         ]),
@@ -1087,18 +1079,18 @@ class _PlanPickerState extends ConsumerState<PlanPicker> {
       ),
       const SizedBox(height: 12),
       KitGroup(divided: true, children: [
-        KitRow(title: tr('Free'), subtitle: PlanPicker.blurb(Tier.free), selected: s.tier == Tier.free, chevron: false),
+        PlanRow(tier: Tier.free, current: s.tier == Tier.free),
         for (final t in Tier.values.where((t) => t.paid))
           Builder(builder: (context) {
             final offer = billing.offer(t, yearly: _yearly);
-            final current = s.tier == t;
-            return KitRow(
-              title: offer == null ? t.label : (_yearly ? tr('{plan} · {price}/yr', {'plan': t.label, 'price': offer.price}) : tr('{plan} · {price}/mo', {'plan': t.label, 'price': offer.price})),
-              subtitle: [PlanPicker.blurb(t), if (offer?.trial != null && !current) tr('Try it free for {trial}.', {'trial': offer!.trial})].join(' '),
-              selected: current,
-              chevron: false,
-              trailing: current || offer == null ? null : Text(s.tier.paid ? tr('Switch') : tr('Subscribe'), style: kit.strong.copyWith(decoration: TextDecoration.underline)),
-              onTap: current || offer == null || billing.busy ? null : () => store.buy(offer),
+            return PlanRow(
+              tier: t,
+              price: offer?.price,
+              yearly: _yearly,
+              trial: offer?.trial,
+              current: s.tier == t,
+              action: offer == null ? null : (s.tier.paid ? tr('Switch') : tr('Subscribe')),
+              onTap: offer == null || billing.busy ? null : () => store.buy(offer),
             );
           }),
       ]),

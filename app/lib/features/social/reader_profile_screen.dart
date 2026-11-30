@@ -47,7 +47,14 @@ class _ReaderProfileScreenState extends ConsumerState<ReaderProfileScreen> {
         ),
       ],
       data: (p) => p == null
-          ? [KitEmpty(emoji: '🔍', title: tr('No reader found'), message: tr('They may have changed their username.'))]
+          ? [
+              KitEmpty(
+                emoji: '🔍',
+                title: tr('No reader found'),
+                message: tr('They may have changed their username.'),
+                action: KitButton.secondary(label: tr('Find people'), onPressed: () => context.push('/people/me?tab=following')),
+              ),
+            ]
           : _profile(context, kit, p),
     );
     final handle = p?['handle'] as String?;
