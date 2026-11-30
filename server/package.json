@@ -4,8 +4,8 @@
   "description": "BookReel backend: AI card segmentation (Claude), reading verification, streaks and leagues.",
   "main": "dist/src/index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/src/index.js",
+    "dev": "tsx watch --env-file-if-exists=.env.local src/index.ts",
+    "start": "node --env-file-if-exists=.env.local dist/src/index.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
@@ -20,6 +20,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",

@@ -15,6 +15,7 @@ import { SqlJobStore, SqlQuotaStore, SqlSegmentCache, SqlUsageLog } from "./stor
 /**
  * Configuration (all optional for local development):
  * - DATABASE_URL         postgres://… for Postgres; otherwise a PGlite data dir (default ./data/pglite)
+ * - DATABASE_URL_UNPOOLED  optional direct postgres://… URL the migrations run on (Neon's pooled URL is for queries)
  * - ANTHROPIC_API_KEY    Claude credentials (or an `ant auth login` profile)
  * - FIREBASE_PROJECT_ID  enables Google sign-in (Firebase ID tokens)
  * - PUBLIC_BASE_URL      base for share/invite links (default http://localhost:PORT)
@@ -38,7 +39,7 @@ if (process.env.NODE_ENV === "production" && !/^postgres(ql)?:\/\//.test(process
   console.error("DATABASE_URL must be a postgres:// URL in production (see docs/DEPLOY.md).");
   process.exit(1);
 }
-const db = await openDb(process.env.DATABASE_URL ?? "./data/pglite");
+const db = await openDb(process.env.DATABASE_URL ?? "./data/pglite", { migrateUrl: process.env.DATABASE_URL_UNPOOLED });
 const client = new Anthropic();
 const quota = new SqlQuotaStore(db);
 const segments = new SegmentService({

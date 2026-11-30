@@ -44,7 +44,7 @@ jobs:
         env:
           # Extra settings and secrets, as Cloud Run expects them (docs/DEPLOY.md):
           # CLOUD_RUN_ENV      e.g. PUBLIC_BASE_URL=https://cloro.example,SUPPORT_EMAIL=help@cloro.example
-          # CLOUD_RUN_SECRETS  e.g. DATABASE_URL=cloro-database-url:latest,ANTHROPIC_API_KEY=cloro-anthropic-key:latest
+          # CLOUD_RUN_SECRETS  e.g. DATABASE_URL=cloro-database-url:latest,DATABASE_URL_UNPOOLED=cloro-database-url-direct:latest,ANTHROPIC_API_KEY=cloro-anthropic-key:latest
           EXTRA_ENV: ${{ vars.CLOUD_RUN_ENV }}
           SECRETS: ${{ vars.CLOUD_RUN_SECRETS }}
           # Only for a Cloud SQL database (an always-on, always-billed server;

@@ -65,7 +65,7 @@ Replace `PROJECT_ID` and `OWNER/REPO` (your GitHub repository). Everything runs 
 **The database (Neon):**
 1. Sign up at [neon.com](https://neon.com) (free, no card).
 2. Create a project named `cloro`: Postgres 17, region **AWS Asia Pacific (Singapore)**.
-3. Dashboard → **Connect**. Turn on **Connection pooling** and copy the connection string (`postgresql://…-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require…`). The server creates its tables on first start.
+3. Take two connection strings: the **pooled** one (host ending `-pooler…neon.tech`) for the app's queries, and the **direct** one (no `-pooler`) for the migrations the server runs at start-up, as Neon advises (PgBouncer's transaction mode is for queries, not schema changes). Either from Dashboard → **Connect** (with and without **Connection pooling**), or with the Neon CLI from `server/`: the project is linked in `server/neon.ts`, and `neon deploy` (after `neon login`, or an API key saved with `neon profile create`) writes them to `server/.env.local` as `DATABASE_URL` and `DATABASE_URL_UNPOOLED`. That file is git-ignored and never goes into the image; `npm run dev` and `npm start` read it when it's there. The server creates its tables on first start.
 
 **Google Cloud:**
 
@@ -87,10 +87,16 @@ Keep only the newest images (run from the repository's root):
 gcloud artifacts repositories set-cleanup-policies cloro --location=asia-southeast1 --policy=server/deploy/artifact-cleanup.json --no-dry-run
 ```
 
-The database address as a secret. Paste Neon's string between the quotes:
+The database addresses as secrets. Paste Neon's pooled string between the quotes:
 
 ```bash
-printf '%s' 'NEON_CONNECTION_STRING' | gcloud secrets create cloro-database-url --data-file=-
+printf '%s' 'NEON_POOLED_CONNECTION_STRING' | gcloud secrets create cloro-database-url --data-file=-
+```
+
+Then its direct string, for the migrations (without it they run on the pooled one, which works for these simple migrations but isn't what Neon advises):
+
+```bash
+printf '%s' 'NEON_DIRECT_CONNECTION_STRING' | gcloud secrets create cloro-database-url-direct --data-file=-
 ```
 
 The other secrets, one per key you use. There are 6 free secret versions in all, so add only what you need:
@@ -142,7 +148,7 @@ gcloud iam service-accounts add-iam-policy-binding cloro-deployer@PROJECT_ID.iam
 | `GCP_DEPLOY_SERVICE_ACCOUNT` | `cloro-deployer@PROJECT_ID.iam.gserviceaccount.com` |
 | `GCP_RUNTIME_SERVICE_ACCOUNT` | `cloro-api@PROJECT_ID.iam.gserviceaccount.com` |
 | `CLOUD_RUN_ENV` | e.g. `PUBLIC_BASE_URL=https://cloro.example,SUPPORT_EMAIL=help@cloro.example,FIREBASE_PROJECT_ID=…` |
-| `CLOUD_RUN_SECRETS` | e.g. `DATABASE_URL=cloro-database-url:latest,ANTHROPIC_API_KEY=cloro-anthropic-key:latest,TTS_API_KEY=cloro-tts-key:latest,ADMIN_TOKEN=cloro-admin-token:latest` |
+| `CLOUD_RUN_SECRETS` | e.g. `DATABASE_URL=cloro-database-url:latest,DATABASE_URL_UNPOOLED=cloro-database-url-direct:latest,ANTHROPIC_API_KEY=cloro-anthropic-key:latest,TTS_API_KEY=cloro-tts-key:latest,ADMIN_TOKEN=cloro-admin-token:latest` |
 | `CLOUD_RUN_MAX_INSTANCES` | optional, default `2`: raise it only when the server gets busy |
 | `BOOKREEL_API` | the server's `https://` address, so CI builds apps that use it. Leave it unset for Stage 0. |
 

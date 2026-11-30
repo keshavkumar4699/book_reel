@@ -27,8 +27,25 @@ export interface Db {
  */
 export function poolConfig(url: string, env: NodeJS.ProcessEnv = process.env): pg.PoolConfig {
   const max = Number(env.DATABASE_POOL_MAX);
+  let connectionString = url;
+  let channelBinding = false;
+  try {
+    const u = new URL(url);
+    // Neon's URLs say sslmode=require, which pg already treats as verify-full
+    // (the certificate and host checked). Say so: it keeps that check when pg 9
+    // takes libpq's weaker meaning of "require", and pg stops warning about it.
+    if (u.searchParams.get("sslmode") === "require") {
+      u.searchParams.set("sslmode", "verify-full");
+      connectionString = u.toString();
+    }
+    channelBinding = u.searchParams.get("channel_binding") === "require";
+  } catch {
+    // Not a URL pg's own parser can't read either: leave it to pg.
+  }
   return {
-    connectionString: url,
+    connectionString,
+    // SCRAM with channel binding, when the URL asks for it (Neon's do).
+    enableChannelBinding: channelBinding,
     max: Number.isInteger(max) && max > 0 ? max : 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 15_000,
@@ -37,21 +54,39 @@ export function poolConfig(url: string, env: NodeJS.ProcessEnv = process.env): p
   };
 }
 
+const isPostgres = (url?: string): boolean => !!url && /^postgres(ql)?:\/\//.test(url);
+
+function pgDb(pool: pg.Pool): Db {
+  return {
+    query: async <T>(sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as T[],
+    exec: async (sql: string) => {
+      await pool.query(sql);
+    },
+    close: () => pool.end(),
+  };
+}
+
 /**
  * `postgres://…` → node-postgres pool. Anything else is a PGlite data
  * directory; empty/undefined → in-memory PGlite.
+ *
+ * [migrateUrl]: a direct (unpooled) Postgres URL for the migrations, as Neon
+ * advises (`DATABASE_URL_UNPOOLED`): its pooled URL goes through PgBouncer in
+ * transaction mode, fine for the app's queries but not for schema changes.
  */
-export async function openDb(url?: string): Promise<Db> {
+export async function openDb(url?: string, options: { migrateUrl?: string } = {}): Promise<Db> {
   let db: Db;
-  if (url && /^postgres(ql)?:\/\//.test(url)) {
-    const pool = new pg.Pool(poolConfig(url));
-    db = {
-      query: async <T>(sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as T[],
-      exec: async (sql: string) => {
-        await pool.query(sql);
-      },
-      close: () => pool.end(),
-    };
+  if (isPostgres(url)) {
+    db = pgDb(new pg.Pool(poolConfig(url!)));
+    if (isPostgres(options.migrateUrl)) {
+      const direct = pgDb(new pg.Pool({ ...poolConfig(options.migrateUrl!), max: 1 }));
+      try {
+        await migrate(direct);
+      } finally {
+        await direct.close();
+      }
+      return db;
+    }
   } else {
     if (url && !url.startsWith("memory://")) mkdirSync(url, { recursive: true });
     const lite = new PGlite(url || undefined);
