@@ -2,6 +2,8 @@
 
 _30 Nov 2026. Measured against "The Psychology of Premium Apps": premium isn't the look (AI makes every app look decent) but evidence of care in three places._
 
+**Status:** all four phases are done (30 Nov 2026; `docs/UX_DESIGN.md`, Revision 21). The break-it list below is now a set of tests; see "Where each is tested".
+
 1. **Every state answered:** the reader always knows what just happened, can take it back, and knows what to do next.
 2. **One product, not 80 screens:** the same situation looks and reads the same everywhere.
 3. **Failures handled well:** the worst moments (a payment that fails, a lost streak, no connection) are designed as carefully as the happy path, and can end up feeling better than if nothing had gone wrong.
@@ -180,13 +182,32 @@ The video calls this the *service recovery paradox*: a failure handled well can 
 
 Most of these can be widget tests with the fakes the suite already has: FakeServer, FakeStore, FakeRuntime, the fake books folder.
 
+**Where each is tested** (all under `app/test/`):
+
+| # | Case | Tests |
+|---|---|---|
+| 1 | Airplane mode mid-way | Imports need no connection. Claude's cuts offline: `data/visible_system_test.dart`. Gemma's download: `services/on_device_ai_test.dart` (the connection drops). The voice's: `services/local_voice_test.dart` (a failed download says why). |
+| 2 | The app killed mid-download | `services/on_device_ai_test.dart` (nothing half-there after a restart); `services/local_voice_test.dart` (the real installer resumes a cut download). |
+| 3 | The books folder revoked or deleted | `services/books_folder_test.dart` (a folder that can't be read says so; choosing it again mends it). |
+| 4 | A full phone | `services/on_device_ai_test.dart` (space checked first; full mid-download); `services/local_voice_test.dart` (full mid-download); `data/data_layer_test.dart` (a save that fails). |
+| 5 | Notifications denied, reminders on | `widgets/undo_flows_test.dart` (reminders the phone refuses). |
+| 6 | Play's test cards | `services/billing_test.dart` (pending, rejected and cancelled purchases); `widgets/billing_notice_test.dart` (pending, declined, nothing to restore, a plan that ended). |
+| 7 | Bad and huge books | `core/epub_parser_test.dart` (not an EPUB, DRM, a 2,000-page book with and without chapters); `core/pdf_text_builder_test.dart` (scanned, no text); `widgets/undo_flows_test.dart` (an import that fails says why). |
+| 8 | A fresh install with nothing | `widgets/fresh_install_test.dart` (no server, no network, no books; the first book failing, then Try again or the Library). |
+| 9 | Missed days and freezes | `core/habit_engine_test.dart` (two missed days with one freeze left, then three); `data/visible_system_test.dart` (a freeze or a fresh start, told with the goal). |
+
+**What the pass found, now fixed:**
+- One failed save (a full phone) left an uncaught error and made the save queued behind it skip. Saves now carry on, and the latest copy lands once there's room (`app/lib/data/json_store.dart`).
+- A full phone mid-download said "Try again, ideally on Wi-Fi". The voice and Gemma downloads now say "Your phone is out of space. Free up about 244 MB, then try again" (`app/lib/services/out_of_space.dart`). Gemma's download errors also lose their type name ("Connection reset by peer", not "SocketException: …").
+- A 2,000-page book with no chapters is cut in one piece: about 0.7 s on a desktop, a few seconds on a phone. That's acceptable because it runs in the background once, behind "Cutting it into cards…", and is kept afterwards.
+
 ---
 
 ## Suggested order
 
 | Phase | What | Effort |
 |---|---|---|
-| **1: honesty and undo** | #1 a real cut report; #9 the dead "Add a free classic"; #8 denied permission; #10–#17 undo with one helper (`showKitToast(…, actionLabel: 'Undo')` plus deferred deletes); #19–#20 comments; §2.2 error helper and no raw errors; §2.4 wrong instructions | ~2 days |
-| **2: visible system** | #2 skim feedback; #3/#4 AI cut status and the allowance widget (endpoint exists); #5 voice notice (plus server endpoint); #6 freeze toast; #18 opening progress; #23 sync status; #24 View on saves | ~3 days |
-| **3: failure moments** | Book-won't-open screen; import help; billing pending, declined, restore and expired; streak fresh start; offline moment; "Read what you skipped"; smaller-model fallback; folder skip report | ~3–4 days |
-| **4: polish** | Empty-state actions (§2.5), one plan row (§2.6), onboarding back and step count (#25), the break-it test pass | ~2 days |
+| **1: honesty and undo** ✅ | #1 a real cut report; #9 the dead "Add a free classic"; #8 denied permission; #10–#17 undo with one helper (`showKitToast(…, actionLabel: 'Undo')` plus deferred deletes); #19–#20 comments; §2.2 error helper and no raw errors; §2.4 wrong instructions | ~2 days |
+| **2: visible system** ✅ | #2 skim feedback; #3/#4 AI cut status and the allowance widget (endpoint exists); #5 voice notice (plus server endpoint); #6 freeze toast; #18 opening progress; #23 sync status; #24 View on saves | ~3 days |
+| **3: failure moments** ✅ | Book-won't-open screen; import help; billing pending, declined, restore and expired; streak fresh start; offline moment; "Read what you skipped"; smaller-model fallback; folder skip report | ~3–4 days |
+| **4: polish** ✅ | Empty-state actions (§2.5), one plan row (§2.6), onboarding back and step count (#25), the break-it test pass | ~2 days |

@@ -336,7 +336,7 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
               model: model,
               message: isOutOfSpace(e)
                   ? tr('Your phone is out of space. Free up about {size}, then try again.', {'size': formatBytes(model.sizeBytes + headroom)})
-                  : tr('The download stopped ({error}). Try again, ideally on Wi-Fi.', {'error': _short(e)}),
+                  : tr('The download stopped ({error}). Try again, ideally on Wi-Fi.', {'error': _plain(e)}),
             );
     } finally {
       if (identical(_download, cancel)) _download = null;
@@ -455,6 +455,9 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
 
   /// An error, cut to [max] characters (the engine's can run long; enough
   /// is kept to tell what failed).
+  /// An error in its own words, without its type: "Connection reset by peer".
+  static String _plain(Object e) => _short(e).replaceFirst(RegExp(r'^\w*(Exception|Error): ?'), '');
+
   static String _short(Object e, [int max = 240]) {
     final s = e.toString().replaceFirst(RegExp(r'^(Exception|StateError|Bad state): '), '');
     return s.length > max ? '${s.substring(0, max - 3)}…' : s;

@@ -262,6 +262,36 @@ void main() {
     expect(runtime.installed, isEmpty);
   });
 
+  // Break it on purpose #1 and #2 (PREMIUM_AUDIT): airplane mode, or the app
+  // closed, halfway through the download.
+  test('the connection drops mid-download: try again; the app closed mid-download: nothing half-there', () async {
+    var c = container();
+    c.read(onDeviceAiProvider);
+    await settle();
+    runtime.failInstall = const SocketException('Connection reset by peer');
+    await c.read(onDeviceAiProvider.notifier).download(localModels[0]);
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.failed);
+    expect(c.read(onDeviceAiProvider).message, 'The download stopped (Connection reset by peer). Try again, ideally on Wi-Fi.');
+    expect(c.read(settingsProvider).localModel, isNull);
+
+    // Halfway again, and the app is closed.
+    runtime.failInstall = null;
+    runtime.gate = Completer<void>();
+    unawaited(c.read(onDeviceAiProvider.notifier).download(localModels[0]));
+    await settle();
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.downloading);
+    c.dispose();
+    // Reopened: no model counted as there, and the download is offered again.
+    c = container();
+    c.read(onDeviceAiProvider);
+    await settle();
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.absent);
+    expect(c.read(settingsProvider).localModel, isNull);
+    runtime.gate = null;
+    await c.read(onDeviceAiProvider.notifier).download(localModels[0]);
+    expect(c.read(onDeviceAiProvider).phase, LocalAiPhase.ready);
+  });
+
   // Break it on purpose #4 (PREMIUM_AUDIT): the phone fills up mid-download.
   test('the phone fills up mid-download: says what to free, not to find Wi-Fi', () async {
     probe.profile = const DeviceProfile(supported: true, totalRamBytes: 6 * gb, freeBytes: 0); // unknown: no check first

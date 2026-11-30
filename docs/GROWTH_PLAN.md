@@ -2,6 +2,16 @@
 
 _30 Nov 2026. Drawn from "the five design genres behind every premium app" and the premium-feel audit (`docs/PREMIUM_AUDIT.md`), applied to what Cloro already is._
 
+**Status (30 Nov 2026):**
+- **Done:**
+  - #1, the reading room, is the Journal's first sight;
+  - #3: a finished book slides onto her shelf, and "Your week in the reading room" is a share card;
+  - #6: the fresh start, the freeze announced and the Lite streak repair;
+  - #15: "Cut by Claude", and "2 of 3 AI books this month" in Settings → Plan;
+  - #17, the premium-feel audit: all four phases (`docs/UX_DESIGN.md`, Revision 21).
+- **Partly done, #2:** the lamp glow lights the room, the finished-book moment and the room's share card. The premium screen still wears the logo's red-orange halo; changing it to the lamp is a brand decision, left open.
+- **Next:** the widget (#4) and the notification copy (#5).
+
 ## Cloro's genre: Atmosphere, led by a character
 
 **The problem:** Cloro mixes a reel feed (TikTok), a profile (Strava), colours (Google Fit), a header (Instagram) and a streak (Duolingo). That's "the average of every app", which reads as cheap in the first 50 milliseconds.
