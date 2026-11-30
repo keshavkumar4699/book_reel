@@ -114,6 +114,14 @@ class ReadAloud {
   /// nothing is waiting).
   final ValueNotifier<SpeechWait?> waiting = ValueNotifier(null);
 
+  /// Today's natural voice was used up (the server said 429): the phone's
+  /// voice reads instead until tomorrow. Counts each time it happens, so a
+  /// listener can say so (once a day is enough: see [usedUpOn]).
+  final ValueNotifier<int> usedUp = ValueNotifier(0);
+
+  /// The day (yyyy-mm-dd) the natural voice was last found used up.
+  String? usedUpOn;
+
   /// About how many characters a second each voice turns into audio,
   /// learned as it goes (a phone and a connection differ a lot).
   double _localRate = 30, _serverRate = 160;
@@ -256,6 +264,13 @@ class ReadAloud {
       } on ApiException catch (e) {
         // No provider on the server (503) or today's allowance used (429).
         _naturalPausedUntil = DateTime.now().add(e.status == 429 ? const Duration(hours: 1) : const Duration(minutes: 30));
+        if (e.status == 429) {
+          final day = DateTime.now().toIso8601String().substring(0, 10);
+          if (usedUpOn != day) {
+            usedUpOn = day;
+            usedUp.value++;
+          }
+        }
       } catch (e) {
         debugPrint('Natural voice unavailable: $e');
         _naturalPausedUntil = DateTime.now().add(const Duration(minutes: 2));

@@ -10,6 +10,10 @@ import '../../core/text/lexicon.dart';
 import '../../data/ai_client.dart';
 import '../../data/settings.dart';
 import '../../data/settings_provider.dart';
+import '../../data/sync_service.dart';
+import '../journal/feed.dart' show timeAgoShort;
+import '../premium/billing_notice.dart';
+import '../../data/allowances.dart';
 import '../../data/api_client.dart';
 import '../../services/account.dart';
 import '../../services/billing.dart';
@@ -199,7 +203,7 @@ class SettingsScreen extends ConsumerWidget {
               icon: s.online ? Icons.cloud_rounded : Icons.cloud_off_rounded,
               hue: KitHue.people,
             title: tr('Online features'),
-              subtitle: s.online ? tr('Following, the feed, sync, AI cards and share links') : tr('Off: everything stays on this phone'),
+              subtitle: s.online ? _syncLine(ref.watch(syncStatusProvider)) : tr('Off: everything stays on this phone'),
               value: s.online,
               onChanged: (v) => n.update((x) => x.copyWith(online: v)),
             ),
@@ -409,10 +413,27 @@ class _OnDeviceAiSettingsState extends ConsumerState<OnDeviceAiSettings> {
             const SizedBox(height: 12),
           ],
           if (ai.phase == LocalAiPhase.failed && installed != null) ...[
-            // Downloaded, but it would not load.
+            // Downloaded, but it would not load: again, the smaller model
+            // (which more phones can run), or remove it; and tell us.
             KitButton(label: tr('Try again'), expand: true, onPressed: ctl.retry),
+            if (localModels.reduce((a, b) => a.sizeBytes <= b.sizeBytes ? a : b) case final smaller when smaller.id != installed.id && ai.fits(smaller)) ...[
+              const SizedBox(height: 8),
+              KitButton.secondary(
+                label: tr('Try the smaller model ({size})', {'size': smaller.sizeLabel}),
+                expand: true,
+                onPressed: () async {
+                  await ctl.remove();
+                  await ctl.download(smaller);
+                },
+              ),
+            ],
             const SizedBox(height: 8),
             KitButton.secondary(label: tr('Remove model'), expand: true, onPressed: ctl.remove),
+            KitButton.ghost(
+              label: tr('Report this'),
+              icon: Icons.mail_outline_rounded,
+              onPressed: () => showFeedbackSheet(context, kind: FeedbackKind.problem, message: '${installed.name} won’t load on this phone.\n${ai.message ?? ''}'),
+            ),
           ] else ...[
             KitGroup(children: [
               for (final o in localModels)
@@ -724,6 +745,44 @@ class _LocalVoicePanel extends ConsumerWidget {
   }
 }
 
+/// Where the plan's limits are now (PREMIUM_AUDIT §2.1), one way everywhere:
+/// this month's AI books, and today's natural voice. Nothing without a
+/// server or offline.
+class PlanAllowances extends ConsumerWidget {
+  const PlanAllowances({super.key, this.voiceOnly = false});
+
+  /// Just the natural voice (in Read aloud).
+  final bool voiceOnly;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ai = voiceOnly ? null : ref.watch(aiAllowanceProvider).value;
+    final voice = ref.watch(speechAllowanceProvider).value;
+    if (ai == null && voice == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (ai != null)
+          KitAllowance(
+            icon: Icons.auto_awesome_rounded,
+            title: tr('{used} of {limit} AI books this month', {'used': ai.used, 'limit': ai.limit}),
+            fraction: ai.fraction,
+            exhausted: ai.exhausted,
+            renews: tr('Renews {date}', {'date': ai.renewsLabel}),
+          ),
+        if (voice != null)
+          KitAllowance(
+            icon: Icons.record_voice_over_rounded,
+            title: tr('{used} of {limit} min of natural voice today', {'used': voice.used, 'limit': voice.limit}),
+            fraction: voice.fraction,
+            exhausted: voice.exhausted,
+            renews: tr('Renews tomorrow'),
+          ),
+      ]),
+    );
+  }
+}
+
 /// The read-aloud voice: natural AI voice or the phone's, which voice, speed.
 class VoiceSettings extends ConsumerWidget {
   const VoiceSettings({super.key});
@@ -740,6 +799,8 @@ class VoiceSettings extends ConsumerWidget {
     final local = ref.watch(localVoiceProvider);
     void play() => ref.read(readAloudProvider).sample(sample);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      // The server's voice has a daily allowance (the one on the phone doesn't).
+      if (s.naturalVoice && server && !local.ready) const PlanAllowances(voiceOnly: true),
       KitSegmented<bool>(
         values: const [true, false],
         selected: s.naturalVoice,
@@ -994,6 +1055,7 @@ class _PlanPickerState extends ConsumerState<PlanPicker> {
     final store = ref.read(billingProvider.notifier);
     if (!billing.live) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        if (s.tier.paid) const PlanAllowances(),
         KitGroup(children: [
           for (final t in Tier.values)
             KitRow(
@@ -1016,6 +1078,7 @@ class _PlanPickerState extends ConsumerState<PlanPicker> {
     }
     final expires = billing.expiresAt;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      if (s.tier.paid) const PlanAllowances(),
       KitSegmented<bool>(
         values: const [false, true],
         selected: _yearly,
@@ -1039,10 +1102,7 @@ class _PlanPickerState extends ConsumerState<PlanPicker> {
             );
           }),
       ]),
-      if (billing.message != null) ...[
-        const SizedBox(height: 10),
-        Text(billing.message!, style: kit.caption.copyWith(color: kit.ink)),
-      ],
+      const BillingNotice(),
       const SizedBox(height: 10),
       Text(
         [
@@ -1121,4 +1181,13 @@ class LanguageSettings extends ConsumerWidget {
       for (final l in appLanguages) row(l.code, l.name, l.name == l.english ? null : l.english),
     ]);
   }
+}
+
+/// Whether reading has reached Cloro, in words (PREMIUM_AUDIT #23).
+String _syncLine(SyncStatus status) {
+  if (status.waitingDays > 0) return trn(status.waitingDays, '{n} day of reading waiting to sync', '{n} days of reading waiting to sync');
+  final last = status.lastSync;
+  if (last == null) return tr('Following, the feed, sync, AI cards and share links');
+  final now = DateTime.now();
+  return now.difference(last).inMinutes < 1 ? tr('Synced just now') : tr('Synced {when} ago', {'when': timeAgoShort(last, now)});
 }

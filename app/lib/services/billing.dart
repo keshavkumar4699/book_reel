@@ -148,28 +148,74 @@ class PlayStoreGateway implements StoreGateway {
   Future<void> restore() => _iap.restorePurchases();
 }
 
+/// What happened to a purchase, so it can be said with what to do next
+/// (PREMIUM_AUDIT §3): a payment the bank holds, one declined, one Play took
+/// that the server couldn't confirm yet, no connection, Play that wouldn't
+/// open, a restore that found nothing.
+enum BillingProblem { pending, declined, unconfirmed, offline, playUnavailable, nothingToRestore }
+
 @immutable
 class BillingState {
-  const BillingState({this.live = false, this.offers = const [], this.busy = false, this.message, this.expiresAt});
+  const BillingState({
+    this.live = false,
+    this.offers = const [],
+    this.busy = false,
+    this.problem,
+    this.expiresAt,
+    this.lastOffer,
+    this.ended,
+    this.endedOn,
+  });
 
   /// Plans can be bought here (store reachable, server verifies, products set up).
   final bool live;
   final List<PlanOffer> offers;
   final bool busy;
-  final String? message;
+  final BillingProblem? problem;
 
   /// When the current plan renews or ends.
   final DateTime? expiresAt;
 
+  /// The plan last asked for (to try again).
+  final PlanOffer? lastOffer;
+
+  /// A plan that ended (went back to Free), and when.
+  final Tier? ended;
+  final DateTime? endedOn;
+
+  /// The problem in words.
+  String? get message => switch (problem) {
+        BillingProblem.pending => tr('Some payments take a few minutes. Keep reading: your plan switches on by itself, and we’ll tell you.'),
+        BillingProblem.declined => tr('The payment didn’t go through. Nothing was charged.'),
+        BillingProblem.unconfirmed => tr('Google Play took the payment, but we couldn’t confirm it yet. It’s safe: tap Restore in a little while.'),
+        BillingProblem.offline => tr('You’re offline: your plan switches on as soon as you’re back online.'),
+        BillingProblem.playUnavailable => tr('Couldn’t open Google Play. Try again in a moment.'),
+        BillingProblem.nothingToRestore => tr('No Cloro subscription on this Google account. Signed in to Google Play with another one?'),
+        null => null,
+      };
+
   PlanOffer? offer(Tier tier, {required bool yearly}) => offers.where((o) => o.tier == tier && o.yearly == yearly).firstOrNull;
 
-  BillingState copyWith({bool? live, List<PlanOffer>? offers, bool? busy, String? message, bool clearMessage = false, DateTime? expiresAt}) =>
+  BillingState copyWith({
+    bool? live,
+    List<PlanOffer>? offers,
+    bool? busy,
+    BillingProblem? problem,
+    bool clearProblem = false,
+    DateTime? expiresAt,
+    PlanOffer? lastOffer,
+    Tier? ended,
+    DateTime? endedOn,
+  }) =>
       BillingState(
         live: live ?? this.live,
         offers: offers ?? this.offers,
         busy: busy ?? this.busy,
-        message: clearMessage ? null : (message ?? this.message),
+        problem: clearProblem ? null : (problem ?? this.problem),
         expiresAt: expiresAt ?? this.expiresAt,
+        lastOffer: lastOffer ?? this.lastOffer,
+        ended: ended ?? this.ended,
+        endedOn: endedOn ?? this.endedOn,
       );
 }
 
@@ -220,31 +266,43 @@ class BillingController extends Notifier<BillingState> {
   void _apply(Map<String, dynamic> e) {
     final tier = Tier.values.where((t) => t.name == e['tier']).firstOrNull ?? Tier.free;
     final expires = e['expires_at'] == null ? null : DateTime.tryParse(e['expires_at'] as String);
+    final before = ref.read(settingsProvider).tier;
     if (e['enforced'] == true || tier != Tier.free) {
       ref.read(settingsProvider.notifier).update((s) => s.copyWith(tier: tier));
     }
+    // A plan that ended: said, kindly, with a way to renew (not a silent drop to Free).
+    if (e['enforced'] == true && before.paid && tier == Tier.free) {
+      state = state.copyWith(expiresAt: expires, ended: before, endedOn: (expires ?? state.expiresAt ?? DateTime.now()).toLocal());
+      return;
+    }
     state = state.copyWith(expiresAt: expires);
   }
+
+  bool _restoredAny = false;
 
   Future<void> _onPurchases(List<StorePurchase> list) async {
     for (final p in list) {
       switch (p.state) {
         case PurchaseState.pending:
-          state = state.copyWith(busy: true, message: tr('Waiting for the payment to go through…'));
+          // Nothing to wait for on this screen: it switches on by itself.
+          state = state.copyWith(busy: false, problem: BillingProblem.pending);
         case PurchaseState.canceled:
-          state = state.copyWith(busy: false, clearMessage: true);
+          state = state.copyWith(busy: false, clearProblem: true);
         case PurchaseState.error:
-          state = state.copyWith(busy: false, message: p.error ?? tr('The purchase did not go through.'));
+          if (p.error != null) debugPrint('Purchase failed: ${p.error}');
+          state = state.copyWith(busy: false, problem: BillingProblem.declined);
         case PurchaseState.owned:
+          _restoredAny = true;
           try {
             _apply(await ref.read(apiProvider).verifyPurchase(productId: p.productId, purchaseToken: p.token));
             _active = p;
-            state = state.copyWith(busy: false, clearMessage: true);
+            state = state.copyWith(busy: false, clearProblem: true);
           } on ApiException catch (e) {
-            state = state.copyWith(busy: false, message: tr('We couldn’t confirm this purchase ({code}). Try Restore later.', {'code': e.status}));
+            debugPrint('Purchase not confirmed: ${e.status}');
+            state = state.copyWith(busy: false, problem: BillingProblem.unconfirmed);
             continue;
           } catch (_) {
-            state = state.copyWith(busy: false, message: tr('Offline: the plan will switch on once you’re back online.'));
+            state = state.copyWith(busy: false, problem: BillingProblem.offline);
             continue;
           }
           // Acknowledge only what the server confirmed: an unacknowledged
@@ -257,18 +315,33 @@ class BillingController extends Notifier<BillingState> {
   Future<void> buy(PlanOffer offer) async {
     final store = _store;
     if (store == null) return;
-    state = state.copyWith(busy: true, clearMessage: true);
+    state = state.copyWith(busy: true, clearProblem: true, lastOffer: offer);
     try {
       await store.buy(offer, replacing: _active);
     } catch (e) {
-      state = state.copyWith(busy: false, message: tr('Couldn’t open Google Play: {error}', {'error': e}));
+      debugPrint('Google Play would not open: $e');
+      state = state.copyWith(busy: false, problem: BillingProblem.playUnavailable);
     }
   }
 
+  /// Asks Play for this account's purchases. Finding none says so (a tap
+  /// that seems to do nothing is the worst answer).
   Future<void> restore() async {
-    state = state.copyWith(clearMessage: true);
+    state = state.copyWith(clearProblem: true);
+    _restoredAny = false;
     await _store?.restore();
     await refreshEntitlement();
+    // Play answers through the purchase stream: a moment for it to.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!_restoredAny && !ref.read(settingsProvider).tier.paid && state.problem == null) {
+      state = state.copyWith(problem: BillingProblem.nothingToRestore);
+    }
+  }
+
+  /// Tries the plan last asked for again.
+  Future<void> retry() async {
+    final offer = state.lastOffer;
+    if (offer != null) await buy(offer);
   }
 }
 

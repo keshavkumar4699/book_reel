@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:book_reel/core/habit/habit_engine.dart';
 import 'package:book_reel/core/models/reel_card.dart';
 import 'package:book_reel/core/segmentation/rule_segmenter.dart';
 import 'package:book_reel/core/text/lyric_layout.dart';
@@ -44,7 +45,8 @@ void main() {
     }
   });
 
-  Future<(ProviderContainer, String)> open(WidgetTester tester, {AppSettings Function(AppSettings)? settings, String? Function(ProviderContainer, String)? startAt}) async {
+  Future<(ProviderContainer, String)> open(WidgetTester tester,
+      {AppSettings Function(AppSettings)? settings, String? Function(ProviderContainer, String)? startAt, HabitState? habit}) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -54,7 +56,9 @@ void main() {
     late String bookId;
     String? start;
     await tester.runAsync(() async {
-      container = ProviderContainer(overrides: [storeProvider.overrideWithValue(await JsonStore.open(dir))]);
+      final store = await JsonStore.open(dir);
+      if (habit != null) store.saveDoc('habit', habit.toJson());
+      container = ProviderContainer(overrides: [storeProvider.overrideWithValue(store)]);
       container.read(settingsProvider.notifier).update((s) {
         final base = s.copyWith(
             onboardingDone: true, goalSetupDone: true, gestureTutorialSeen: true, animatedBackground: false, cardLength: CardLength.standard);
@@ -329,6 +333,8 @@ void main() {
     expect(c.read(sessionLogProvider), isEmpty, reason: 'nothing for the feed');
     expect(c.read(libraryProvider).single.wordsRead, 0);
     expect(c.read(libraryProvider).single.positionSid, isNot(first), reason: 'the place in the book still moves on');
+    // Not in silence: the rule was said (once a day: it's been said today).
+    expect(c.read(storeProvider).doc('moments')?['skimmed'], dateKey(DateTime.now()));
 
     // A minute on each reel: reading. Cards, minutes, words and the session all count.
     for (var i = 0; i < 4; i++) {
@@ -341,6 +347,55 @@ void main() {
     expect(read.words, greaterThan(0));
     expect(c.read(sessionLogProvider).single.cards, read.verifiedCards);
     expect(c.read(libraryProvider).single.wordsRead, read.words);
+  });
+
+  testWidgets('a streak that ended while you were away: a calm fresh start, once; a paid plan can repair it', (tester) async {
+    final now = DateTime.now();
+    String back(int d) => dateKey(DateTime(now.year, now.month, now.day - d));
+    final broken = HabitState(streak: StreakState(current: 12, best: 20, lastGoalDate: back(4), freezesLeft: 0, freezeWeek: weekKey(now)));
+    final (c, _) = await open(tester, habit: broken, settings: (s) => s.copyWith(tier: Tier.lite));
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Your 12-day streak ended while you were away. You can repair it once a month.'), findsOneWidget);
+    await tester.tap(find.text('Repair it'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.read(habitProvider.notifier).displayStreak(), 12);
+    expect(find.text('Streak repaired: 12 days. Today’s goal keeps it going.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('on the Free plan, a fresh start that keeps the best; said once per broken streak', (tester) async {
+    final now = DateTime.now();
+    String back(int d) => dateKey(DateTime(now.year, now.month, now.day - d));
+    final broken = HabitState(streak: StreakState(current: 7, best: 20, lastGoalDate: back(5), freezesLeft: 0, freezeWeek: weekKey(now)));
+    final (c, _) = await open(tester, habit: broken);
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('A fresh start: today’s goal begins a new streak. Your best stays 20 days 🏅'), findsOneWidget);
+    expect(find.text('Repair it'), findsNothing);
+    expect(c.read(storeProvider).doc('moments')?['freshStart'], back(5), reason: 'not said again for this streak');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('not finished yet: Read what you skipped goes back into the book, to a reel not read', (tester) async {
+    String lastCard(ProviderContainer c, String id) {
+      final seg = c.read(segmentsProvider((bookId: id, length: CardLength.standard))).value!;
+      return seg[seg.keys.reduce((a, b) => a > b ? a : b)]!.cards.last.startSid;
+    }
+
+    final (c, _) = await open(tester, startAt: lastCard);
+    for (var i = 0; i < 6 && find.byType(MilestoneCardView).evaluate().isEmpty; i++) {
+      await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+      await settle(tester);
+    }
+    await tester.tap(find.text('Read what you skipped'));
+    await settle(tester);
+    expect(find.byType(MilestoneCardView), findsNothing, reason: 'back in the book');
+    final post = tester.widget<PostCard>(find.byType(PostCard).first);
+    expect(c.read(habitProvider).counted.any((ref) => ref.endsWith(':${post.card.startSid}')), isFalse, reason: 'a reel not read yet');
   });
 
   testWidgets('a book skimmed to the end is not finished; one mostly read is', (tester) async {
@@ -365,6 +420,8 @@ void main() {
     expect(find.textContaining('doesn’t count as finished yet'), findsOneWidget);
     expect(find.text('You finished'), findsNothing);
     expect(find.byType(FinishedBookRoom), findsNothing);
+    // The disappointment, a path: back to what was skipped (see below).
+    expect(find.text('Read what you skipped'), findsOneWidget);
 
     // Mostly read (70 % of its words): back a reel and to the end again, and it counts.
     final total = c.read(libraryProvider).single.wordCount;

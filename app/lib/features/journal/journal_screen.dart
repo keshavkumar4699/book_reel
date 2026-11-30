@@ -286,11 +286,13 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
                   ),
                 ]
               : [
+                  // Offline is a fine time to read: said so, with the book a tap away.
                   if (page.offline)
                     KitRow(
                       icon: Icons.cloud_off_rounded,
-                      title: tr('Can’t reach Cloro right now'),
-                      subtitle: tr('Your reading is saved and will sync later.'),
+                      title: tr('You’re offline: perfect for reading 📖'),
+                      subtitle: tr('Reading never needs the connection. It all syncs when you’re back.'),
+                      onTap: current == null ? null : () => context.go('/read/${current.id}'),
                       trailing: KitIconButton(icon: Icons.refresh_rounded, semanticLabel: tr('Try again'), glass: false, onPressed: () => ref.invalidate(journalFeedProvider)),
                     ),
                   for (final (i, e) in page.items.indexed) ...[

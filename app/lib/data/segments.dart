@@ -140,6 +140,8 @@ class AiSegmenter {
         .where((c) => c < book.chapters.length && !existing.containsKey(c) && _inFlight.add('$bookId:$c'))
         .toList();
     if (missing.isEmpty) return false;
+    final status = ref.read(aiCutStatusProvider.notifier);
+    status.asked(bookId, missing);
     try {
       final result = await client.segmentChapters(
         bookId: bookId,
@@ -149,12 +151,14 @@ class AiSegmenter {
         length: settings.cardLength,
         level: settings.readingLevel,
       );
+      status.answered(bookId, missing);
       if (result.isEmpty) return false;
       final merged = {...existing, ...result};
       await store.writeBlob(name, await compute(_encodeSegments, merged));
       return true;
     } on AiUnavailable catch (e) {
       debugPrint(e.toString());
+      status.failed(bookId, missing, quota: e.quota, offline: e.offline);
       return false;
     } finally {
       for (final c in missing) {
@@ -165,3 +169,40 @@ class AiSegmenter {
 }
 
 final aiSegmenterProvider = Provider<AiSegmenter>(AiSegmenter.new);
+
+/// What the reader knows about Claude's cuts (PREMIUM_AUDIT #3–4): the
+/// chapters asked for and on their way, and why one didn't come: this
+/// month's AI books used up, or no connection.
+class AiCutStatus {
+  const AiCutStatus({this.pending = const {}, this.quotaReached = false, this.offline = false});
+
+  /// "bookId:chapter" keys of the chapters on their way.
+  final Set<String> pending;
+  final bool quotaReached;
+  final bool offline;
+
+  bool coming(String bookId, int chapter) => pending.contains('$bookId:$chapter');
+}
+
+class AiCutStatusNotifier extends Notifier<AiCutStatus> {
+  @override
+  AiCutStatus build() => const AiCutStatus();
+
+  void asked(String bookId, List<int> chapters) => state = AiCutStatus(
+        pending: {...state.pending, for (final c in chapters) '$bookId:$c'},
+        quotaReached: state.quotaReached,
+        offline: state.offline,
+      );
+
+  /// They came: the month still has room, and the server is there.
+  void answered(String bookId, List<int> chapters) =>
+      state = AiCutStatus(pending: {...state.pending}..removeAll([for (final c in chapters) '$bookId:$c']));
+
+  void failed(String bookId, List<int> chapters, {required bool quota, required bool offline}) => state = AiCutStatus(
+        pending: {...state.pending}..removeAll([for (final c in chapters) '$bookId:$c']),
+        quotaReached: quota || state.quotaReached,
+        offline: offline,
+      );
+}
+
+final aiCutStatusProvider = NotifierProvider<AiCutStatusNotifier, AiCutStatus>(AiCutStatusNotifier.new);

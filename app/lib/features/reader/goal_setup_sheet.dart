@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/habit/habit_engine.dart';
 import '../../data/habit.dart';
@@ -330,6 +331,33 @@ class _StreakDetails extends ConsumerWidget {
           }),
       ]),
       const SizedBox(height: 18),
+      // A streak that ended while you were away: repaired (a paid plan, once
+      // a month), or what Lite would do.
+      if (notifier.brokenStreak() case final broken?) ...[
+        const SizedBox(height: 4),
+        if (notifier.canRepairStreak())
+          KitButton(
+            label: tr('Repair your {n}-day streak', {'n': broken}),
+            icon: Icons.healing_rounded,
+            expand: true,
+            onPressed: () {
+              final kept = notifier.repairStreak();
+              if (kept != null) showKitToast(context, tr('Streak repaired: {n} days. Today’s goal keeps it going.', {'n': kept}), emoji: '🔥');
+            },
+          )
+        else if (!s.tier.paid)
+          KitRow(
+            icon: Icons.healing_rounded,
+            title: tr('Your {n}-day streak ended', {'n': broken}),
+            subtitle: tr('With Lite, you can repair a broken streak once a month.'),
+            onTap: () {
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              GoRouter.of(navigator.context).push('/premium');
+            },
+          ),
+        const SizedBox(height: 8),
+      ],
       KitGroup(divided: true, children: [
         KitRow(
           icon: Icons.ac_unit_rounded,

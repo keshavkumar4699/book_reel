@@ -113,6 +113,7 @@ class SyncService {
   Future<void> _sync() async {
     // Each step on its own: one that fails (offline, or a profile the server
     // refuses) is retried on the next pass without holding up the others.
+    var whole = true;
     for (final (name, step) in [
       ('profile', syncProfile),
       ('activity', flushActivity),
@@ -125,9 +126,16 @@ class SyncService {
       try {
         await step();
       } catch (e) {
+        whole = false;
         debugPrint('Sync step $name skipped: $e');
       }
     }
+    // When it all went: shown in Settings ("Synced 2 min ago").
+    if (whole) {
+      final store = ref.read(storeProvider);
+      await store.saveDoc('sync', {...?store.doc('sync'), 'lastSync': DateTime.now().toUtc().toIso8601String()});
+    }
+    ref.invalidate(syncStatusProvider);
   }
 
   /// Name, daily goal and freezes, so the server's goal/streak checks match the
@@ -359,6 +367,25 @@ class SyncService {
     await store.saveDoc('sync', {...syncDoc, 'positions': pushedAt});
   }
 }
+
+/// Whether reading has reached Cloro (PREMIUM_AUDIT #23): when everything
+/// last synced, and the days of reading still waiting to go.
+class SyncStatus {
+  const SyncStatus({this.lastSync, this.waitingDays = 0});
+
+  final DateTime? lastSync;
+
+  /// Days whose reading is queued, not yet sent.
+  final int waitingDays;
+}
+
+final syncStatusProvider = Provider<SyncStatus>((ref) {
+  final store = ref.read(storeProvider);
+  final last = DateTime.tryParse('${store.doc('sync')?['lastSync'] ?? ''}')?.toLocal();
+  final events = ((store.doc('outbox')?['events'] as List?) ?? const []).whereType<Map>();
+  final days = {for (final e in events) '${e['ts'] ?? ''}'.split('T').first};
+  return SyncStatus(lastSync: last, waitingDays: days.where((d) => d.isNotEmpty).length);
+});
 
 final syncServiceProvider = Provider<SyncService>((ref) {
   final s = SyncService(ref);

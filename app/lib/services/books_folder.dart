@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/models/book.dart';
 import '../data/library.dart';
 import '../data/store_provider.dart';
+import '../core/parsing/epub_parser.dart' show ParseException;
 
 /// A book file in the folder, as Android lists it.
 @immutable
@@ -30,6 +31,22 @@ class FolderBook {
   String get signature => '$size:$modified';
 }
 
+/// A file in the books folder that couldn't be opened, and why.
+@immutable
+class SkippedBook {
+  const SkippedBook({required this.id, required this.name, required this.why});
+
+  final String id;
+  final String name;
+
+  /// drm, scanned, noText, damaged, notBook, tooBig, unreadable or other.
+  final String why;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'why': why};
+
+  factory SkippedBook.fromJson(Map<String, dynamic> j) => SkippedBook(id: '${j['id']}', name: '${j['name']}', why: '${j['why'] ?? 'other'}');
+}
+
 /// The folder books are imported from by themselves.
 @immutable
 class BooksFolderState {
@@ -41,7 +58,12 @@ class BooksFolderState {
     this.lastAdded = const [],
     this.unavailable = false,
     this.hintHidden = false,
+    this.skipped = const [],
   });
+
+  /// The files that couldn't be opened, each with why (PREMIUM_AUDIT §3: not
+  /// left out in silence).
+  final List<SkippedBook> skipped;
 
   /// The folder, as Android names it for this app; null when none is chosen.
   final String? uri;
@@ -65,7 +87,8 @@ class BooksFolderState {
 
   bool get chosen => uri != null;
 
-  BooksFolderState copyWith({bool? scanning, DateTime? lastScan, List<String>? lastAdded, bool? unavailable, bool? hintHidden}) =>
+  BooksFolderState copyWith(
+          {bool? scanning, DateTime? lastScan, List<String>? lastAdded, bool? unavailable, bool? hintHidden, List<SkippedBook>? skipped}) =>
       BooksFolderState(
         uri: uri,
         name: name,
@@ -74,6 +97,7 @@ class BooksFolderState {
         lastAdded: lastAdded ?? this.lastAdded,
         unavailable: unavailable ?? this.unavailable,
         hintHidden: hintHidden ?? this.hintHidden,
+        skipped: skipped ?? this.skipped,
       );
 }
 
@@ -103,12 +127,24 @@ class BooksFolderNotifier extends Notifier<BooksFolderState> {
   BooksFolderState build() {
     final doc = ref.read(storeProvider).doc('books_folder');
     _seen = {for (final e in ((doc?['seen'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'};
-    return BooksFolderState(uri: doc?['uri'] as String?, name: doc?['name'] as String?, hintHidden: doc?['hintHidden'] == true);
+    return BooksFolderState(
+      uri: doc?['uri'] as String?,
+      name: doc?['name'] as String?,
+      hintHidden: doc?['hintHidden'] == true,
+      skipped: [for (final s in (doc?['skipped'] as List?) ?? const []) SkippedBook.fromJson((s as Map).cast<String, dynamic>())],
+    );
   }
 
-  void _save() => ref
-      .read(storeProvider)
-      .saveDoc('books_folder', {'uri': state.uri, 'name': state.name, 'seen': _seen, 'hintHidden': state.hintHidden});
+  void _save() => ref.read(storeProvider).saveDoc('books_folder', {
+        'uri': state.uri,
+        'name': state.name,
+        'seen': _seen,
+        'hintHidden': state.hintHidden,
+        'skipped': [for (final s in state.skipped) s.toJson()],
+      });
+
+  /// Files found this look that couldn't be opened, by id.
+  final Map<String, SkippedBook> _skipping = {};
 
   /// Puts away the Library's suggestion to pick a folder (Settings still has it).
   void hideHint() {
@@ -168,15 +204,21 @@ class BooksFolderNotifier extends Notifier<BooksFolderState> {
     state = state.copyWith(scanning: true);
     final added = <BookMeta>[];
     var unavailable = false;
+    _skipping
+      ..clear()
+      ..addAll({for (final s in state.skipped) s.id: s});
     try {
       final listed = await channel.invokeListMethod<Object?>('list', {'uri': uri}) ?? const [];
       final files = [for (final m in listed) FolderBook.fromMap(m! as Map<Object?, Object?>)];
       for (final f in files) {
         if (!ref.mounted || state.uri != uri) return added;
         if (_seen[f.id] == f.signature) continue;
+        _skipping.remove(f.id); // changed: looked at again
         if (f.size <= maxBytes) {
           final book = await _import(uri, f);
           if (book != null) added.add(book);
+        } else {
+          _skipping[f.id] = SkippedBook(id: f.id, name: f.name, why: 'tooBig');
         }
         _seen[f.id] = f.signature;
         _save();
@@ -184,6 +226,8 @@ class BooksFolderNotifier extends Notifier<BooksFolderState> {
       // A file taken out of the folder is forgotten: put back, it's new again.
       final ids = {for (final f in files) f.id};
       _seen.removeWhere((id, _) => !ids.contains(id));
+      _skipping.removeWhere((id, _) => !ids.contains(id));
+      if (ref.mounted && state.uri == uri) state = state.copyWith(skipped: [..._skipping.values]);
       _save();
     } on PlatformException catch (e) {
       unavailable = e.code == 'denied';
@@ -212,10 +256,15 @@ class BooksFolderNotifier extends Notifier<BooksFolderState> {
       // The whole folder gone: stop looking (see [scan]); one unreadable file: skip it.
       if (e.code == 'denied') rethrow;
       debugPrint('Books folder: ${f.name}: ${e.message}');
+      _skipping[f.id] = SkippedBook(id: f.id, name: f.name, why: 'unreadable');
+      return null;
+    } on ParseException catch (e) {
+      // Not a book Cloro can open (DRM, a scanned PDF): left alone until it changes, and said why.
+      _skipping[f.id] = SkippedBook(id: f.id, name: f.name, why: e.problem.name);
       return null;
     } catch (e) {
-      // Not a book Cloro can open (DRM, a scanned PDF): left alone until it changes.
       debugPrint('Books folder: ${f.name}: $e');
+      _skipping[f.id] = SkippedBook(id: f.id, name: f.name, why: 'other');
       return null;
     } finally {
       if (path != null) {

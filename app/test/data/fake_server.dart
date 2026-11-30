@@ -41,6 +41,13 @@ class FakeServer {
   /// Comments can't be read while set (the server is down).
   bool commentsDown = false;
 
+  /// This month's AI books (GET /v1/me/ai-usage).
+  int aiBooksUsed = 2;
+  String aiPeriod = '2026-11';
+
+  /// Today's natural voice (GET /v1/me/speech-usage).
+  int speechCharsUsed = 4500;
+
   /// The feed answers with this (anything but 200: the server is down).
   int feedStatus = 200;
 
@@ -195,6 +202,12 @@ class FakeServer {
             'following': [for (final id in following) readers[id]],
             'activities': <Object>[],
           });
+        }
+        if (path == '/v1/me/ai-usage') {
+          return ok({'period': aiPeriod, 'books_used': aiBooksUsed, 'books_limit': 3});
+        }
+        if (path == '/v1/me/speech-usage') {
+          return ok({'available': true, 'day': '2026-11-30', 'chars_used': speechCharsUsed, 'chars_limit': 20000});
         }
         if (path == '/v1/me') {
           return ok({

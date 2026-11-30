@@ -215,6 +215,14 @@ String timeAgo(DateTime at, DateTime now) {
   return localDate(at.year == now.year ? 'MMMd' : 'yMMMd').format(at);
 }
 
+/// How long ago, as a duration: "5 min", "3 h", "2 days".
+String timeAgoShort(DateTime at, DateTime now) {
+  final d = now.difference(at);
+  if (d.inMinutes < 60) return tr('{n} min', {'n': d.inMinutes.clamp(1, 59)});
+  if (d.inHours < 24) return tr('{h} h', {'h': d.inHours});
+  return trn(d.inDays, '{n} day', '{n} days');
+}
+
 String _minutes(num m) => m < 1 ? '<1' : m.round().toString();
 
 /// One activity, flat (no box): who and when, what they read with the

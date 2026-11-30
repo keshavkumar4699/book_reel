@@ -183,6 +183,31 @@ class _BookReelAppState extends ConsumerState<BookReelApp> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     // The Vibration setting, for every haptic in the app.
     ref.listenManual(settingsProvider.select((s) => s.haptics), (_, on) => Haptics.enabled = on, fireImmediately: true);
+    // A plan bought anywhere (Settings too, not only the premium screen) is
+    // welcomed; one that ended is said kindly, with Renew (PREMIUM_AUDIT §2.6, §3).
+    ref.listenManual(settingsProvider.select((s) => s.tier), (before, now) {
+      if (before == null || !now.paid || now.index <= before.index) return;
+      if (ref.read(routerProvider).routerDelegate.currentConfiguration.uri.path == '/premium') return; // it welcomes them itself
+      final context = _rootKey.currentContext;
+      if (context != null) showKitToast(context, tr('Welcome to {plan}', {'plan': now.label}), emoji: '✨', duration: const Duration(seconds: 3));
+    });
+    ref.listenManual(billingProvider.select((b) => b.ended), (_, ended) {
+      final context = _rootKey.currentContext;
+      if (ended == null || context == null) return;
+      final billing = ref.read(billingProvider);
+      final offer = billing.offer(ended, yearly: false);
+      showKitToast(
+        context,
+        tr('Your {plan} plan ended on {date}. Your books and notes are all here.', {
+          'plan': ended.label,
+          'date': MaterialLocalizations.of(context).formatMediumDate(billing.endedOn ?? DateTime.now()),
+        }),
+        emoji: '📚',
+        duration: const Duration(seconds: 5),
+        actionLabel: offer == null ? null : tr('Renew'),
+        onAction: offer == null ? null : () => ref.read(billingProvider.notifier).buy(offer),
+      );
+    });
     // Background sync with the server, when one is configured.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(syncServiceProvider).start();

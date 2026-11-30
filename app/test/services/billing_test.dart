@@ -102,15 +102,22 @@ void main() {
     await settle();
     play.deliver([const StorePurchase(productId: 'bookreel_pro', token: 't1', state: PurchaseState.pending)]);
     await settle();
-    expect(c.read(billingProvider).message, contains('Waiting for the payment'));
+    // Said kindly, and nothing to wait on: it switches on by itself.
+    expect(c.read(billingProvider).problem, BillingProblem.pending);
+    expect(c.read(billingProvider).busy, isFalse);
+    expect(c.read(billingProvider).message, contains('switches on by itself'));
     play.deliver([const StorePurchase(productId: 'bookreel_pro', token: 'forged', state: PurchaseState.owned)]);
     await settle();
     expect(c.read(settingsProvider).tier, Tier.free);
-    expect(c.read(billingProvider).message, contains('couldn\u2019t confirm'));
+    expect(c.read(billingProvider).problem, BillingProblem.unconfirmed);
     expect(play.finished, isEmpty);
+    play.deliver([const StorePurchase(productId: 'bookreel_pro', token: 't3', state: PurchaseState.error, error: 'BillingResponse.error')]);
+    await settle();
+    expect(c.read(billingProvider).problem, BillingProblem.declined);
+    expect(c.read(billingProvider).message, 'The payment didn’t go through. Nothing was charged.', reason: 'no raw store error');
     play.deliver([const StorePurchase(productId: 'bookreel_pro', token: 't2', state: PurchaseState.canceled)]);
     await settle();
-    expect(c.read(billingProvider).message, isNull);
+    expect(c.read(billingProvider).problem, isNull);
   });
 
   test('the plan follows the account: a subscription found on the server applies at start', () async {
@@ -120,11 +127,17 @@ void main() {
     c.read(billingProvider);
     await settle();
     expect(c.read(settingsProvider).tier, Tier.scholar);
-    // An expired subscription (server enforces billing) drops back to Free.
+    // An expired subscription (server enforces billing) drops back to Free,
+    // and says so kindly (with when, and Renew where Play is set up).
     server.entitled.remove('dev1');
     await c.read(billingProvider.notifier).restore();
     expect(play.restored, isTrue);
     expect(c.read(settingsProvider).tier, Tier.free);
+    expect(c.read(billingProvider).ended, Tier.scholar);
+    expect(c.read(billingProvider).endedOn, isNotNull);
+    // Restoring again finds nothing: that is said too.
+    await c.read(billingProvider.notifier).restore();
+    expect(c.read(billingProvider).problem, BillingProblem.nothingToRestore);
   });
 
   test('without the server, purchases are off (nothing could verify them)', () async {

@@ -11,6 +11,7 @@ import '../../services/billing.dart';
 import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
 import '../settings/settings_screen.dart' show PlanPicker;
+import 'billing_notice.dart';
 
 /// The logo's red-orange: the Premium screen's own colours (the rest of the
 /// app keeps them for the flame, the liked heart and badges).
@@ -175,10 +176,7 @@ class _PremiumScreenState extends ConsumerState<PremiumScreen> with TickerProvid
                     const SizedBox(height: 10),
                   ],
                   _StartButton(label: tr('Start Lite'), price: tr('{price} a month', {'price': price}), shine: _idle, busy: billing.busy, onPressed: _start),
-                  if (billing.message != null) ...[
-                    const SizedBox(height: 8),
-                    Text(billing.message!, textAlign: TextAlign.center, style: kit.caption.copyWith(color: kit.ink)),
-                  ],
+                  const BillingNotice(center: true),
                   const SizedBox(height: 6),
                   Text(
                     tr('Renews every month until you cancel in Google Play. Cancel any time.'),

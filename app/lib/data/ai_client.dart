@@ -14,8 +14,14 @@ import 'settings.dart';
 const bookreelApi = String.fromEnvironment('BOOKREEL_API');
 
 class AiUnavailable implements Exception {
-  AiUnavailable(this.reason);
+  AiUnavailable(this.reason, {this.quota = false, this.offline = false});
   final String reason;
+
+  /// This month's AI books are used up (the server said 402).
+  final bool quota;
+
+  /// The server couldn't be reached.
+  final bool offline;
   @override
   String toString() => 'AI segmentation unavailable: $reason';
 }
@@ -72,9 +78,9 @@ class AiSegmentationClient {
           )
           .timeout(const Duration(seconds: 120));
     } catch (e) {
-      throw AiUnavailable('network: $e');
+      throw AiUnavailable('network: $e', offline: true);
     }
-    if (res.statusCode == 402) throw AiUnavailable('monthly AI book quota reached');
+    if (res.statusCode == 402) throw AiUnavailable('monthly AI book quota reached', quota: true);
     if (res.statusCode != 200) throw AiUnavailable('server returned ${res.statusCode}');
     final json = jsonDecode(res.body) as Map<String, dynamic>;
     final out = <int, ChapterSegments>{};

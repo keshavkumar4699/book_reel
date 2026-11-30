@@ -112,6 +112,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied.single, contains('GPU said no'));
     expect(find.text('Copied'), findsOneWidget);
+    // And a way to tell us; no smaller model to offer, it's already the smallest.
+    expect(find.text('Report this'), findsOneWidget);
+    expect(find.textContaining('Try the smaller model'), findsNothing);
     // The toast and the model's idle timer run out.
     await tester.pump(OnDeviceAiController.idleClose + const Duration(seconds: 3));
   });

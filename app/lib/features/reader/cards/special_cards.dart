@@ -67,10 +67,15 @@ class ChapterTitleCardView extends StatelessWidget {
     required this.theme,
     required this.type,
     this.teaser,
+    this.cutNote,
   });
 
   final String title;
   final int chapterNumber;
+
+  /// How its cards were cut, on a paid plan: "Cut by Claude", or why
+  /// they're the phone's for now.
+  final String? cutNote;
   final int cards;
   final int minutes;
   final String? teaser;
@@ -101,6 +106,14 @@ class ChapterTitleCardView extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text('${trn(cards, '{n} card', '{n} cards')} · ${tr('~{n} min', {'n': minutes})}', style: TextStyle(color: theme.muted, fontSize: 15, fontWeight: FontWeight.w600, shadows: shadows)),
+          if (cutNote != null) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Icon(Icons.auto_awesome_rounded, size: 15, color: theme.muted),
+              const SizedBox(width: 6),
+              Flexible(child: Text(cutNote!, style: TextStyle(color: theme.muted, fontSize: 13, fontWeight: FontWeight.w600, shadows: shadows))),
+            ]),
+          ],
           if (teaser != null) ...[
             const SizedBox(height: 24),
             Text(teaser!, style: type.body(color: theme.text, scale: 1.02, shadows: shadows)),
@@ -365,6 +378,7 @@ class MilestoneCardView extends StatelessWidget {
     required this.onDone,
     this.readShare,
     this.room,
+    this.onReadSkipped,
   });
 
   final String bookTitle;
@@ -381,6 +395,9 @@ class MilestoneCardView extends StatelessWidget {
   /// The reading room, the book landing on her shelf (a finished book).
   final Widget? room;
 
+  /// Not finished yet: back to the first card that wasn't really read.
+  final VoidCallback? onReadSkipped;
+
   @override
   Widget build(BuildContext context) {
     final short = readShare;
@@ -388,23 +405,31 @@ class MilestoneCardView extends StatelessWidget {
       return _CardFrame(
         theme: theme,
         bare: true,
+        // Compact, so it fits a small phone whole (its scroll would take the
+        // swipe back to the book).
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('📖', style: TextStyle(fontSize: 56)),
-          const SizedBox(height: 16),
+          const Text('📖', style: TextStyle(fontSize: 44)),
+          const SizedBox(height: 10),
           Text(tr('The end of'), style: _serif(type, theme, scale: 0.9, color: theme.muted)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(bookTitle,
               textAlign: TextAlign.center,
-              style: type.display(color: theme.spot, size: (settings.fontSize * 1.6).clamp(26.0, 42.0), shadows: theme.textShadows)),
-          const SizedBox(height: 20),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: type.display(color: theme.spot, size: (settings.fontSize * 1.5).clamp(24.0, 38.0), shadows: theme.textShadows)),
+          const SizedBox(height: 14),
           Text(
             tr('About {percent}% of it was really read, so it doesn’t count as finished yet. '
                 'Skimmed reels don’t count: read the parts you skipped, and it will.', {'percent': (short * 100).round()}),
             textAlign: TextAlign.center,
-            style: _serif(type, theme, scale: 0.8, color: theme.text),
+            style: _serif(type, theme, scale: 0.78, color: theme.text),
           ),
-          const SizedBox(height: 28),
-          KitButton.ghost(label: tr('Back to library'), onPressed: onDone),
+          const SizedBox(height: 20),
+          // A disappointment made a path: straight to what was skipped.
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
+            if (onReadSkipped != null) KitButton(label: tr('Read what you skipped'), icon: Icons.undo_rounded, compact: true, onPressed: onReadSkipped),
+            KitButton.ghost(label: tr('Back to library'), compact: true, onPressed: onDone),
+          ]),
         ]),
       );
     }

@@ -231,12 +231,13 @@ void main() {
     final server = FakeServer()..feedStatus = 503;
     await open(tester, server: server, before: readALittle);
     await settle(tester, find.text('Emma'));
-    expect(find.text('Can’t reach Cloro right now'), findsOneWidget);
+    // Offline is a fine time to read: said so, kindly.
+    expect(find.text('You’re offline: perfect for reading 📖'), findsOneWidget);
     expect(find.text('You'), findsOneWidget, reason: 'your sessions, from the phone');
     server.feedStatus = 200;
     await tester.tap(find.bySemanticsLabel('Try again'));
     await settle(tester, find.text('Ravi'));
-    expect(find.text('Can’t reach Cloro right now'), findsNothing);
+    expect(find.text('You’re offline: perfect for reading 📖'), findsNothing);
   });
 
   testWidgets('older activity loads as you reach the end', (tester) async {

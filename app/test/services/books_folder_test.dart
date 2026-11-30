@@ -54,6 +54,8 @@ void main() {
     expect((state.chosen, state.name, state.scanning, state.unavailable), (true, 'Books', false, false));
     expect(state.lastAdded..sort(), ['Evening', 'Morning']);
     expect(phone.count('copy'), 3);
+    // Not in silence: the file that couldn't be opened, and why.
+    expect([for (final s in state.skipped) (s.name, s.why)], [('Broken.epub', 'damaged')]);
 
     // Looked at again: nothing is read twice, the broken file included.
     expect(await folder.scan(force: true), isEmpty);
@@ -80,6 +82,17 @@ void main() {
     expect(await folder.scan(force: true), isEmpty);
     expect(titles(c), ['Evening', 'Morning', 'Night']);
     expect(Directory(dir.path).listSync().where((f) => f.path.endsWith('.book')), isEmpty, reason: 'the copies are deleted');
+
+    // The skipped file is remembered after a restart, and forgotten once it's taken out.
+    final again = container();
+    expect([for (final s in again.read(booksFolderProvider).skipped) s.name], ['Broken.epub']);
+    phone.files.remove('x');
+    await folder.scan(force: true);
+    expect(c.read(booksFolderProvider).skipped, isEmpty);
+    // Too big to import: said so too.
+    phone.files['big'] = (name: 'Atlas.pdf', size: BooksFolderNotifier.maxBytes + 1, modified: 1, bytes: Uint8List(0));
+    await folder.scan(force: true);
+    expect([for (final s in c.read(booksFolderProvider).skipped) s.why], ['tooBig']);
   });
 
   test('the folder is remembered: after a restart nothing is read again', () async {

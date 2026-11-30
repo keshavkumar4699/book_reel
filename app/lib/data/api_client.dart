@@ -63,6 +63,14 @@ class BookReelApi {
 
   Future<Map<String, dynamic>> me() async => (await _send('GET', '/v1/me')) as Map<String, dynamic>;
 
+  /// This month's AI books: `{period, books_used, books_limit}`.
+  Future<Map<String, dynamic>> aiUsage({required String tier}) async =>
+      (await _send('GET', '/v1/me/ai-usage?tier=${Uri.encodeQueryComponent(tier)}')) as Map<String, dynamic>;
+
+  /// Today's natural voice: `{available, day, chars_used, chars_limit}`.
+  Future<Map<String, dynamic>> speechUsage({required String tier}) async =>
+      (await _send('GET', '/v1/me/speech-usage?tier=${Uri.encodeQueryComponent(tier)}')) as Map<String, dynamic>;
+
   /// Has the server check a Play purchase; returns the account's plan.
   Future<Map<String, dynamic>> verifyPurchase({required String productId, required String purchaseToken}) async =>
       (await _send('POST', '/v1/billing/verify', {'product_id': productId, 'purchase_token': purchaseToken})) as Map<String, dynamic>;

@@ -15,6 +15,7 @@ import '../../core/segmentation/feed_builder.dart';
 import '../../core/segmentation/rule_segmenter.dart';
 import '../../core/text/lyric_layout.dart';
 import '../../core/text/lexicon.dart';
+import '../../data/allowances.dart';
 import '../../data/api_client.dart';
 import '../../data/book_voice.dart';
 import '../../data/cut_reports.dart';
@@ -27,6 +28,7 @@ import '../../data/segments.dart';
 import '../../data/settings.dart';
 import '../../data/sessions.dart';
 import '../../data/settings_provider.dart';
+import '../../data/store_provider.dart';
 import '../../data/user_pictures.dart';
 import '../../services/notifications.dart';
 import '../../services/on_device_ai.dart';
@@ -253,6 +255,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     _music = ref.read(musicProvider.notifier);
     _readAloud = ref.read(readAloudProvider);
     _readAloud.waiting.addListener(_onWaiting);
+    _readAloud.usedUp.addListener(_onVoiceUsedUp);
     // A random track for this book (providers can change once the frame is
     // built), heard once the reader is in sight: a book can open while
     // another tab or page is on screen.
@@ -262,6 +265,53 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
         if (mounted) _warmLooks();
       });
     });
+  }
+
+  AiCutStatus _aiStatus = const AiCutStatus();
+  Allowance? _aiAllowance;
+
+  /// On a paid plan, how a chapter's cards were cut (PREMIUM_AUDIT #3–4):
+  /// by Claude, or by the phone for now and why (on its way, this month's
+  /// AI books used, offline). Nothing on the Free plan (always the phone).
+  String? _cutNote(int chapter, AppSettings s) {
+    if (!s.tier.paid || !ref.read(aiClientProvider).enabled) return null;
+    if (_segments?[chapter]?.source == SegmentSource.ai) return tr('Cut by Claude');
+    final status = _aiStatus;
+    if (status.quotaReached) {
+      final ai = _aiAllowance;
+      return ai == null
+          ? tr('Cut on your phone · this month’s AI books are used')
+          : tr('Cut on your phone · this month’s {n} AI books are used · renews {date}', {'n': ai.limit, 'date': ai.renewsLabel});
+    }
+    if (status.coming(widget.bookId, chapter)) return tr('Cut on your phone · Claude’s cut is on its way');
+    if (status.offline) return tr('Cut on your phone · Claude’s cut comes when you’re online');
+    return null;
+  }
+
+  /// The way back to the first card of the book's own text that wasn't
+  /// counted as read (skimmed, or skipped past); null if there's none.
+  VoidCallback? _skippedFrom(BookContent book) {
+    final counted = ref.read(habitProvider).counted.toSet();
+    final prefix = '${widget.bookId.substring(0, 12)}:';
+    for (var i = 0; i < _feed.length; i++) {
+      final f = _feed[i];
+      if (f.kind != CardKind.text || f.card == null || !f.lastPart || f.chapterIndex < book.bodyStart) continue;
+      if (counted.contains('$prefix${f.card!.startSid}')) continue;
+      // The card's first reel (a card can be shown as several).
+      var first = i;
+      while (first > 0 && identical(_feed[first - 1].card, f.card)) {
+        first--;
+      }
+      return () => _pager?.animateToPage(first, duration: const Duration(milliseconds: 500), curve: Curves.easeOutCubic);
+    }
+    return null;
+  }
+
+  /// Today's natural voice is used up: said once, as the phone's voice takes over.
+  void _onVoiceUsedUp() {
+    if (!mounted || !_visible) return;
+    showKitToast(_ui, tr('Today’s natural voice is used up. The phone’s voice reads until tomorrow.'), icon: Icons.record_voice_over_rounded,
+        duration: const Duration(seconds: 4));
   }
 
   /// The Reading tab is on screen (another tab or a page on top hides it but
@@ -277,6 +327,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       // As it opens: the music starts knowing (nothing to hold or release yet).
       _visibilityKnown = true;
       _visible = visible;
+      if (visible) _freshStartSoon();
       return;
     }
     if (visible == _visible) return;
@@ -291,7 +342,64 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       _shownAt = ReaderScreen.clock();
       _movedThisVisit = false;
       unawaited(_music.release());
+      _freshStartSoon();
     }
+  }
+
+  // ------------------------------------------------------------ moments
+
+  /// A moment said once (per day, or per broken streak), kept with the app.
+  bool _once(String what, String key) {
+    if (widget.peek) return false;
+    final store = ref.read(storeProvider);
+    final moments = Map<String, dynamic>.from(store.doc('moments') ?? const {});
+    if (moments[what] == key) return false;
+    moments[what] = key;
+    store.saveDoc('moments', moments);
+    return true;
+  }
+
+  /// A streak that ended while you were away (PREMIUM_AUDIT §3): a calm
+  /// fresh start, once per broken streak, a moment after the book opens; on
+  /// a paid plan, with one repair a month.
+  void _freshStartSoon() {
+    if (widget.peek) return;
+    _freshStartTimer?.cancel();
+    _freshStartTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted || !_visible) return;
+      final broken = _habit.brokenStreak();
+      final last = ref.read(habitProvider).streak.lastGoalDate;
+      if (broken == null || last == null || !_once('freshStart', last)) return;
+      final best = ref.read(habitProvider).streak.best;
+      final repair = _habit.canRepairStreak();
+      showKitToast(
+        _ui,
+        repair
+            ? tr('Your {n}-day streak ended while you were away. You can repair it once a month.', {'n': broken})
+            : tr('A fresh start: today’s goal begins a new streak. Your best stays {n} days 🏅', {'n': best}),
+        emoji: '🌱',
+        duration: const Duration(seconds: 4),
+        actionLabel: repair ? tr('Repair it') : null,
+        onAction: repair
+            ? () {
+                final kept = _habit.repairStreak();
+                if (kept != null) {
+                  Haptics.success();
+                  showKitToast(_ui, tr('Streak repaired: {n} days. Today’s goal keeps it going.', {'n': kept}), emoji: '🔥');
+                }
+              }
+            : null,
+      );
+    });
+  }
+
+  Timer? _freshStartTimer;
+
+  /// Reels read too fast to count, said once a day, so the rule is learnt
+  /// rather than met in silence (PREMIUM_AUDIT #2).
+  void _skimmedNotice() {
+    if (!_once('skimmed', dateKey(DateTime.now()))) return;
+    showKitToast(_ui, tr('Too quick to count: take your time ✨'), duration: const Duration(seconds: 3));
   }
 
   /// Reads on [b] from now on: its colours are measured first, so it never
@@ -328,6 +436,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
 
   @override
   void dispose() {
+    _freshStartTimer?.cancel();
     // The tab bar shows again once the reader is gone, and the tabs swipe.
     if (!widget.peek) {
       final flag = _chromeFlag, lock = _tabLock;
@@ -348,6 +457,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     unawaited(ScreenAwake.keep(false));
     _pager?.dispose();
     _readAloud.waiting.removeListener(_onWaiting);
+    _readAloud.usedUp.removeListener(_onVoiceUsedUp);
     unawaited(_readAloud.stop());
     super.dispose();
   }
@@ -639,10 +749,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     _credits.clear();
     CardRecord? met;
     var words = 0;
+    var skimmed = 0;
     for (final c in queued) {
       final r = _habit.recordCard(words: c.words, dwellMs: c.dwellMs, bookId: widget.bookId, cardRef: c.cardRef);
       if (r.goalJustMet) met = r;
-      if (!r.verified) continue;
+      if (!r.verified) {
+        if (!r.again) skimmed++;
+        continue;
+      }
       words += c.words;
       final meta = _meta;
       if (meta != null) {
@@ -656,6 +770,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       }
     }
     if (words > 0) _library.addWordsRead(widget.bookId, words, before: _wordsReadBefore());
+    if (skimmed > 0 && mounted && _visible) _skimmedNotice();
     return met;
   }
 
@@ -767,12 +882,21 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   void _celebrate(CardRecord record, BookContent book) {
     ReminderService.instance.cancelStreakNudge();
     Haptics.success();
+    final left = _habit.freezesLeft();
+    final best = ref.read(habitProvider).streak.best;
     showKitToast(
       _ui,
       record.milestone != null
           ? tr('{n}-day streak! Goal done', {'n': record.milestone})
-          : tr('Goal done · {n}-day streak', {'n': record.streak}),
-      emoji: '🔥',
+          : record.freezesUsed > 0
+              ? left == 0
+                  ? tr('Goal done. A freeze kept your {n}-day streak (more on Monday)', {'n': record.streak})
+                  : trn(left, 'Goal done. A freeze kept your {streak}-day streak ({n} left this week)',
+                      'Goal done. A freeze kept your {streak}-day streak ({n} left this week)', {'streak': record.streak})
+              : record.restartedFrom != null
+                  ? tr('Goal done: a new streak begins. Your best stays {n} days', {'n': best})
+                  : tr('Goal done · {n}-day streak', {'n': record.streak}),
+      emoji: record.freezesUsed > 0 && record.milestone == null ? '🧊' : (record.restartedFrom != null ? '🌱' : '🔥'),
       actionLabel: tr('See'),
       onAction: () => _showSessionComplete(record, book),
       duration: const Duration(seconds: 3),
@@ -1216,7 +1340,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
           text: text,
           quote: _reelText(item),
         );
-    showKitToast(_ui, tr('Saved to your Notebook'), emoji: '📝');
+    showKitToast(_ui, tr('Saved to your Notebook'), emoji: '📝', actionLabel: tr('View'), onAction: () {
+      context.go('/notebook?tab=reflections&at=${DateTime.now().millisecondsSinceEpoch}');
+    });
   }
 
   // ---------------------------------------------------------------- build
@@ -1243,6 +1369,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     final meta = ref.watch(libraryProvider).where((b) => b.id == widget.bookId).firstOrNull;
     _meta = meta;
     final contentAsync = ref.watch(bookContentProvider(widget.bookId));
+    // How Claude's cuts are doing, for the chapter cards (paid plans).
+    _aiStatus = ref.watch(aiCutStatusProvider);
+    _aiAllowance = settings.tier.paid && _aiStatus.quotaReached ? ref.watch(aiAllowanceProvider).value : null;
     final segmentsAsync = ref.watch(segmentsProvider((bookId: widget.bookId, length: settings.cardLength)));
     final lexicon = ref.watch(lexiconProvider).value ?? Lexicon.empty;
 
@@ -1407,6 +1536,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
           // Blue as it fills, green once met (mixed with the text colour, so
           // it shows on any picture).
           child: _GoalLine(
+            counted: today.verifiedCards,
             progress: today.progress(goal),
             color: railTone(chromeColor, goalMet ? Kit.growthTone(dark: t.isDark) : Kit.activityTone(dark: t.isDark)),
             track: chromeColor.withValues(alpha: 0.22),
@@ -1567,6 +1697,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
           cards: item.cardsInChapter ?? 0,
           minutes: (c.wordCount / ref.read(habitProvider).wpm).ceil(),
           teaser: item.teaser,
+          cutNote: _cutNote(item.chapterIndex, s),
           settings: s,
           theme: t,
           type: type,
@@ -1619,6 +1750,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
             );
           },
           onDone: () => context.go('/library'),
+          onReadSkipped: finished || share >= finishedShare ? null : _skippedFrom(book),
         );
     }
   }
@@ -1760,20 +1892,33 @@ class _SpeechProgressState extends State<SpeechProgress> with SingleTickerProvid
 
 /// Today's goal as one continuous line that fills as you read.
 class _GoalLine extends StatelessWidget {
-  const _GoalLine({required this.progress, required this.color, required this.track});
+  const _GoalLine({required this.progress, required this.color, required this.track, this.counted = 0});
 
   final double progress;
   final Color color;
   final Color track;
 
+  /// Cards counted today: the line swells for a moment as each one does,
+  /// so what counts is felt, not just known.
+  final int counted;
+
   @override
   Widget build(BuildContext context) => Semantics(
         label: tr('Today\'s goal {percent} percent', {'percent': (progress * 100).round()}),
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: progress.clamp(0.0, 1.0)),
-          duration: const Duration(milliseconds: 450),
+          key: ValueKey(counted),
+          tween: Tween(begin: counted == 0 ? 0 : 1, end: 0),
+          duration: const Duration(milliseconds: 700),
           curve: Curves.easeOutCubic,
-          builder: (context, v, _) => KitProgress(value: v, height: 2.5, color: color, track: track),
+          builder: (context, swell, _) => TweenAnimationBuilder<double>(
+            tween: Tween(end: progress.clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => SizedBox(
+              height: 5,
+              child: Align(child: KitProgress(value: v, height: 2.5 + 2.5 * swell, color: color, track: track)),
+            ),
+          ),
         ),
       );
 }

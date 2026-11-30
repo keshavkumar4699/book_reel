@@ -1253,6 +1253,42 @@ class KitProgress extends StatelessWidget {
   }
 }
 
+/// A limit, shown one way everywhere (PREMIUM_AUDIT §2.1): what's used of
+/// it in words ("2 of 3 AI books this month"), a thin bar, and when it
+/// renews. A used-up allowance says so in the danger colour.
+class KitAllowance extends StatelessWidget {
+  const KitAllowance({super.key, required this.title, required this.fraction, this.renews, this.exhausted = false, this.icon});
+
+  final String title;
+
+  /// How much is used, 0 to 1.
+  final double fraction;
+
+  /// "Renews 1 Dec".
+  final String? renews;
+  final bool exhausted;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = Kit.of(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            if (icon != null) ...[Icon(icon, size: 18, color: exhausted ? kit.danger : kit.inkSoft), const SizedBox(width: 8)],
+            Expanded(child: Text(title, style: kit.strong.copyWith(fontSize: 14, color: exhausted ? kit.danger : kit.ink))),
+            if (renews != null) ...[const SizedBox(width: 8), Text(renews!, style: kit.caption)],
+          ]),
+          const SizedBox(height: 8),
+          KitProgress(value: fraction, height: 4, color: exhausted ? kit.danger : kit.ink),
+        ]),
+      ),
+    );
+  }
+}
+
 /// A slowly turning arc (replaces the Material spinner).
 class KitSpinner extends StatefulWidget {
   const KitSpinner({super.key, this.size = 30, this.color});
