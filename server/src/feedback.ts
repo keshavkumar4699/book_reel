@@ -7,7 +7,8 @@ import type { Db } from "./db/db.js";
 /** What a reader sends from Settings → Send feedback (Production plan B8). */
 export const FeedbackSchema = z
   .object({
-    kind: z.enum(["idea", "problem", "other"]).default("other"),
+    /** "cut": a reel cut badly, sent from the reader's "This cut feels wrong". */
+    kind: z.enum(["idea", "problem", "other", "cut"]).default("other"),
     message: z.string().trim().min(1).max(2000),
     /** An email to reply to, if the reader wants a reply. */
     contact: z.string().trim().max(200).default(""),

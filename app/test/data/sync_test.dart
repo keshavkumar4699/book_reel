@@ -18,13 +18,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final dirs = <Directory>[];
   final containers = <ProviderContainer>[];
+  final stores = <JsonStore>[];
 
   /// A "device": its own local store, talking to [server] as [user].
   Future<ProviderContainer> device(FakeServer server, String user) async {
     final dir = await Directory.systemTemp.createTemp('bookreel_sync');
     dirs.add(dir);
+    final store = await JsonStore.open(dir);
+    stores.add(store);
     final c = ProviderContainer(overrides: [
-      storeProvider.overrideWithValue(await JsonStore.open(dir)),
+      storeProvider.overrideWithValue(store),
       apiProvider.overrideWithValue(BookReelApi(baseUrl: 'http://fake', deviceId: user, httpClient: server.client)),
     ]);
     containers.add(c);
@@ -36,6 +39,11 @@ void main() {
       c.dispose();
     }
     containers.clear();
+    // Writes still on their way land before the folders go.
+    for (final s in stores) {
+      await s.flush();
+    }
+    stores.clear();
     for (final d in dirs) {
       // A store write can still land in the folder as it goes: retry once.
       for (var i = 0; i < 2 && d.existsSync(); i++) {

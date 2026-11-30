@@ -99,7 +99,7 @@ class FriendsScreen extends ConsumerWidget {
       showKitToast(context, name == null ? tr('No reader found with that code.') : tr('You and {name} now follow each other 🎉', {'name': name}));
       if (name != null) ref.invalidate(friendsDataProvider);
     } catch (_) {
-      if (context.mounted) showKitToast(context, tr('Couldn’t add friend. Check your connection.'), icon: Icons.cloud_off_rounded);
+      if (context.mounted) showKitError(context, tr('Couldn’t add friend. Check your connection.'), offline: true);
     }
   }
 }

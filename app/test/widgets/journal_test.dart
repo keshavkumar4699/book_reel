@@ -101,7 +101,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Adding it to my list!');
     await tester.tap(find.text('Post'));
+    // It shows at once ("Posting…"), then as posted.
     await settle(tester, find.text('Adding it to my list!'));
+    for (var i = 0; i < 40 && (server.comments['f1']?.length ?? 0) < 2; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
     expect(server.comments['f1']!.map((x) => x['text']), ['Such a calm book.', 'Adding it to my list!']);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop(); // close the sheet
     await tester.pump(const Duration(seconds: 3)); // toasts and sheets settle
@@ -111,6 +116,76 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
     expect(find.text('Finished Walden'), findsOneWidget);
+  });
+
+  testWidgets('comments: one that won’t post stays, to try again or edit; a removed one comes back with Undo', (tester) async {
+    final server = FakeServer()..commentsDown = true;
+    await open(tester, server: server, before: readALittle);
+    await settle(tester, find.text('Walden'));
+    await tester.tap(find.bySemanticsLabel('1 comment. Open'));
+    // Can't be read: said so, with Try again.
+    await settle(tester, find.text('Couldn’t load comments.'));
+    await tester.pumpAndSettle(); // the sheet finishes rising
+    server.commentsDown = false;
+    await tester.tap(find.text('Try again'));
+    await settle(tester, find.text('Such a calm book.'));
+
+    // A comment the server refuses (a link): kept, with what to do.
+    await tester.ensureVisible(find.text('Add a comment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add a comment'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Read it at http://example.com');
+    await tester.tap(find.text('Post'));
+    await settle(tester, find.textContaining('Not posted', findRichText: true));
+    await tester.pump(const Duration(milliseconds: 500)); // the prompt has gone
+    expect(find.text('Read it at http://example.com'), findsOneWidget, reason: 'nothing typed is lost');
+    expect(find.text("Links aren't allowed here."), findsOneWidget, reason: 'the server’s reason, in words');
+    await tester.pump(const Duration(seconds: 4));
+    // Edited, it goes.
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Read it at http://example.com'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Read it this week!');
+    await tester.tap(find.text('Post'));
+    // Posting…, then posted (the list reloaded with it).
+    bool pending() =>
+        find.textContaining('Not posted', findRichText: true).evaluate().isNotEmpty ||
+        find.textContaining('Posting', findRichText: true).evaluate().isNotEmpty ||
+        (server.comments['f1']?.length ?? 0) < 2;
+    for (var i = 0; i < 60 && pending(); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Not posted', findRichText: true), findsNothing);
+    expect(find.text('Read it this week!'), findsOneWidget);
+    expect(server.comments['f1']!.last['text'], 'Read it this week!');
+
+    // Removed: gone at once, back with Undo; left, it goes from the server.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.bySemanticsLabel('Remove comment').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Read it this week!'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Read it this week!'), findsOneWidget);
+    expect(server.comments['f1']!.last['text'], 'Read it this week!');
+    await tester.pump(const Duration(seconds: 4));
+    await tester.tap(find.bySemanticsLabel('Remove comment').last);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    for (var i = 0; i < 20 && server.comments['f1']!.length > 1; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    expect(server.comments['f1']!.map((x) => x['text']), ['Such a calm book.']);
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('offline: your own reading sessions, without kudos or comments', (tester) async {

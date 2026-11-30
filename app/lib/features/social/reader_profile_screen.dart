@@ -131,7 +131,7 @@ class _ReaderProfileScreenState extends ConsumerState<ReaderProfileScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _following = following);
-      showKitToast(context, tr('Couldn’t update. Check your connection.'), icon: Icons.cloud_off_rounded);
+      showKitError(context, tr('Couldn’t update. Check your connection.'), offline: true);
     }
   }
 }

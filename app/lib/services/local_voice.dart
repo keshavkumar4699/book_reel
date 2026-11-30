@@ -39,13 +39,18 @@ enum LocalVoicePhase { checking, absent, downloading, unpacking, ready, failed }
 
 @immutable
 class LocalVoiceState {
-  const LocalVoiceState({this.phase = LocalVoicePhase.checking, this.progress = 0, this.message});
+  const LocalVoiceState({this.phase = LocalVoicePhase.checking, this.progress = 0, this.message, this.details});
 
   final LocalVoicePhase phase;
 
   /// Download progress, 0–100.
   final int progress;
+
+  /// What went wrong, in words.
   final String? message;
+
+  /// The technical error behind [message], to copy into a report.
+  final String? details;
 
   bool get ready => phase == LocalVoicePhase.ready;
   bool get busy => phase == LocalVoicePhase.downloading || phase == LocalVoicePhase.unpacking;
@@ -201,7 +206,7 @@ class LocalVoiceController extends Notifier<LocalVoiceState> {
       if (!ref.mounted) return;
       state = cancel.cancelled
           ? const LocalVoiceState(phase: LocalVoicePhase.absent)
-          : LocalVoiceState(phase: LocalVoicePhase.failed, message: tr('The download stopped ({error}). Try again, ideally on Wi-Fi.', {'error': _short(e)}));
+          : LocalVoiceState(phase: LocalVoicePhase.failed, message: tr('The download stopped. Try again, ideally on Wi-Fi.'), details: _short(e));
     } finally {
       if (identical(_download, cancel)) _download = null;
     }
@@ -211,7 +216,8 @@ class LocalVoiceController extends Notifier<LocalVoiceState> {
 
   /// The voice failed to load on this phone: say so, and fall back.
   void markBroken(Object error) {
-    state = LocalVoiceState(phase: LocalVoicePhase.failed, message: tr('The voice couldn’t start on this phone ({error}).', {'error': _short(error)}));
+    state = LocalVoiceState(
+        phase: LocalVoicePhase.failed, message: tr('The voice couldn’t start on this phone. The phone’s own voice reads instead.'), details: _short(error));
   }
 
   /// Deletes the voice (and any half-finished download).

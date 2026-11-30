@@ -42,6 +42,8 @@ export const LIMITS = {
   block: [{ limit: 60, windowMs: HOUR }],
   /** Feedback from Settings → Send feedback. */
   feedback: [{ limit: 5, windowMs: HOUR }, { limit: 20, windowMs: DAY }],
+  /** "This cut feels wrong" reports from the reader. */
+  cutReport: [{ limit: 30, windowMs: HOUR }, { limit: 100, windowMs: DAY }],
   /** Crash reports from the app. */
   error: [{ limit: 30, windowMs: HOUR }],
   /** Every /v1 request, per IP address. */

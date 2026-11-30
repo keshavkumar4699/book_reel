@@ -6,6 +6,7 @@ import 'package:book_reel/ui/kit.dart';
 import 'package:book_reel/ui/theme.dart';
 import 'package:book_reel/ui/vibes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 double _contrast(Color a, Color b) {
@@ -146,6 +147,66 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('Removed from saved'), findsNothing);
+  });
+
+  testWidgets('Undo: puts it back; left alone (or replaced) it’s done for good', (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(_app(Builder(builder: (context) {
+      ctx = context;
+      return const SizedBox.expand();
+    })));
+    final log = <String>[];
+    showUndoToast(ctx, 'Highlight removed', onUndo: () => log.add('undo 1'), onDone: () => log.add('done 1'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(log, ['undo 1'], reason: 'undone: nothing to finish');
+
+    showUndoToast(ctx, 'Removed from saved', onUndo: () => log.add('undo 2'), onDone: () => log.add('done 2'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(log, ['undo 1', 'done 2'], reason: 'timed out: done');
+
+    showUndoToast(ctx, 'Comment removed', onUndo: () => log.add('undo 3'), onDone: () => log.add('done 3'));
+    await tester.pump();
+    showKitToast(ctx, 'Something else');
+    expect(log, ['undo 1', 'done 2', 'done 3'], reason: 'replaced by another toast: done at once');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('an error says what happened, with Try again, or Copy details for a report', (tester) async {
+    late BuildContext ctx;
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(_app(Builder(builder: (context) {
+      ctx = context;
+      return const SizedBox.expand();
+    })));
+    var retried = 0;
+    showKitError(ctx, 'Couldn’t follow. Check your connection.', offline: true, retry: () => retried++);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+    await tester.tap(find.text('Try again'));
+    expect(retried, 1);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    showKitError(ctx, 'Couldn’t share it. Try again.', details: StateError('socket closed'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
+    expect(find.textContaining('socket closed'), findsNothing, reason: 'no raw error in the words');
+    await tester.tap(find.text('Copy details'));
+    expect(copied, contains('socket closed'));
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a toast with an action runs it', (tester) async {

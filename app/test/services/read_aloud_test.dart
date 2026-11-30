@@ -221,7 +221,8 @@ void main() {
     await read.speak('Down the rabbit hole.', onDone: () {});
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(c.read(localVoiceProvider).phase, LocalVoicePhase.failed);
-    expect(c.read(localVoiceProvider).message, contains('did not load'));
+    expect(c.read(localVoiceProvider).message, 'The voice couldn’t start on this phone. The phone’s own voice reads instead.');
+    expect(c.read(localVoiceProvider).details, contains('did not load'), reason: 'the technical words, behind Copy details');
     expect(server.speechRequests.single['text'], 'Down the rabbit hole.');
     expect(read.localActive, isFalse);
   });
@@ -242,7 +243,7 @@ void main() {
     expect(file.existsSync(), isTrue);
     player.fail();
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(stops, [SpeechStopped.failed]);
+    expect(stops, [SpeechStopped.naturalFailed], reason: 'the natural voice failed: the phone’s voice can read');
     expect(file.existsSync(), isFalse, reason: 'made again next time, not played broken again');
     expect(read.localActive, isFalse, reason: 'the voice on the phone rests a while');
     player.finish(); // nothing else was waiting on it

@@ -224,7 +224,9 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   // doesn't create an account; it's deleted with one.
   app.post("/v1/feedback", async (req) => {
     const c = await auth.resolve(req);
-    limit("feedback", c.userId);
+    // Reports of badly cut reels have their own allowance: reporting a few
+    // never uses up the reader's feedback.
+    limit((req.body as { kind?: unknown } | undefined)?.kind === "cut" ? "cutReport" : "feedback", c.userId);
     const f = FeedbackSchema.parse(req.body);
     const id = await feedback.add(c.userId, f);
     app.log.info({ feedback: id, kind: f.kind, version: f.version }, "feedback received");
@@ -493,6 +495,16 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   });
 
   // ------------------------------------------------------------ read aloud
+  // Today's natural-voice allowance, shown in the app beside the voice (a
+  // day is a UTC day, like the limit's).
+  app.get<{ Querystring: { tier?: string } }>("/v1/me/speech-usage", async (req) => {
+    const c = await caller(req);
+    const tier = await billing.tierFor(c.userId, req.query.tier ?? "");
+    if (!deps.speech) return { available: false, day: new Date().toISOString().slice(0, 10), chars_used: 0, chars_limit: 0 };
+    const u = await deps.speech.usage(c.userId, tier);
+    return { available: true, day: u.day, chars_used: u.used, chars_limit: u.limit };
+  });
+
   app.post("/v1/tts", async (req, reply) => {
     const c = await caller(req);
     const body = SpeechRequestSchema.parse(req.body);

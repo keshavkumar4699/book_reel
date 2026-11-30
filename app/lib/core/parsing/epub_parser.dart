@@ -10,9 +10,29 @@ import '../models/front_matter.dart';
 import 'block_builder.dart';
 import 'html_blocks.dart';
 
+/// Why a book couldn't be opened, so the app can say it in words and offer
+/// what to do (the message is for logs and reports, in English).
+enum ParseProblem {
+  /// Not an EPUB (or PDF) at all.
+  notBook,
+
+  /// Copy-protected.
+  drm,
+
+  /// A broken or incomplete file.
+  damaged,
+
+  /// No text in it to read.
+  noText,
+
+  /// A PDF of pictures of pages (no text layer).
+  scanned,
+}
+
 class ParseException implements Exception {
-  ParseException(this.message);
+  ParseException(this.message, [this.problem = ParseProblem.damaged]);
   final String message;
+  final ParseProblem problem;
   @override
   String toString() => message;
 }
@@ -50,10 +70,10 @@ class EpubParser {
     try {
       zip = ZipDecoder().decodeBytes(bytes);
     } catch (_) {
-      throw ParseException('This file is not a valid EPUB.');
+      throw ParseException('This file is not a valid EPUB.', ParseProblem.notBook);
     }
     if (zip.findFile('META-INF/encryption.xml') != null && _isDrm(zip)) {
-      throw ParseException('This book is DRM-protected. Cloro can only open DRM-free books.');
+      throw ParseException('This book is DRM-protected. Cloro can only open DRM-free books.', ParseProblem.drm);
     }
 
     final container = _readText(zip, 'META-INF/container.xml');
@@ -136,7 +156,7 @@ class EpubParser {
       chapters.add(Chapter(index: index, title: chapterTitle, blocks: blocks));
       fromSpine.add(spineIndex);
     }
-    if (chapters.isEmpty) throw ParseException('No readable text was found in this EPUB.');
+    if (chapters.isEmpty) throw ParseException('No readable text was found in this EPUB.', ParseProblem.noText);
 
     // Where the book's own text starts, as the publisher marked it.
     int? marked;

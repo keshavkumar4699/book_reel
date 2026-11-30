@@ -38,6 +38,9 @@ class FakeServer {
   /// Comments answer 429 while set (too many too fast).
   bool commentsRateLimited = false;
 
+  /// Comments can't be read while set (the server is down).
+  bool commentsDown = false;
+
   /// The feed answers with this (anything but 200: the server is down).
   int feedStatus = 200;
 
@@ -303,6 +306,7 @@ class FakeServer {
         }
         if (seg.length == 4 && seg[1] == 'activities' && seg[3] == 'comments') {
           final list = comments.putIfAbsent(seg[2], () => []);
+          if (req.method == 'GET' && commentsDown) return http.Response('{"error":"down"}', 503);
           if (req.method == 'POST' && commentsRateLimited) {
             return http.Response('{"error":"rate_limited","retry_after":30}', 429);
           }

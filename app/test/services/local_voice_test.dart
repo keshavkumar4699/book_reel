@@ -133,7 +133,8 @@ void main() {
     installer.failWith = const SocketException('connection reset');
     await again.read(localVoiceProvider.notifier).download();
     expect(again.read(localVoiceProvider).phase, LocalVoicePhase.failed);
-    expect(again.read(localVoiceProvider).message, contains('connection reset'));
+    expect(again.read(localVoiceProvider).message, 'The download stopped. Try again, ideally on Wi-Fi.');
+    expect(again.read(localVoiceProvider).details, contains('connection reset'), reason: 'the technical words, behind Copy details');
   });
 
   test('the real installer: resumes a cut download, unpacks off the main thread, keeps English only', () async {

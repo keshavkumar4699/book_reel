@@ -52,6 +52,20 @@ describe("feedback", () => {
     await a.close();
   });
 
+  it("takes reports of badly cut reels, with their own allowance", async () => {
+    const a = await app("secret-token");
+    const send = (payload: object) => a.inject({ method: "POST", url: "/v1/feedback", headers: asha, payload });
+    for (let i = 0; i < 8; i++) {
+      expect((await send({ kind: "cut", message: `Cut report ${i}: cut mid-thought` })).statusCode).toBe(200);
+    }
+    // Feedback still has all of its own.
+    for (let i = 0; i < 5; i++) expect((await send({ kind: "idea", message: `idea ${i}` })).statusCode).toBe(200);
+    expect((await send({ kind: "idea", message: "one too many" })).statusCode).toBe(429);
+    const list = (await a.inject({ method: "GET", url: "/v1/admin/feedback", headers: admin })).json().items;
+    expect(list.filter((f: { kind: string }) => f.kind === "cut")).toHaveLength(8);
+    await a.close();
+  });
+
   it("goes with the account: in the export, and deleted with it", async () => {
     const a = await app();
     await a.inject({ method: "GET", url: "/v1/me", headers: asha });

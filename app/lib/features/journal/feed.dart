@@ -353,7 +353,7 @@ class ActivityCard extends ConsumerWidget {
                     : () async {
                         Haptics.tap();
                         if (!await ref.read(journalFeedProvider.notifier).giveKudos(e) && context.mounted) {
-                          showKitToast(context, tr('Couldn’t send kudos. Check your connection.'), icon: Icons.cloud_off_rounded);
+                          showKitError(context, tr('Couldn’t send kudos. Check your connection.'), offline: true);
                         }
                       },
                 semanticLabel: e.mine
@@ -414,6 +414,12 @@ class _CommentsState extends ConsumerState<_Comments> {
   List<Map<String, dynamic>>? _items;
   bool _failed = false;
 
+  /// Your comment on its way, or kept after it didn't go (to try again).
+  ({String text, bool failed})? _posting;
+
+  /// Comments removed a moment ago (gone from the server once Undo has).
+  final _hidden = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -434,39 +440,81 @@ class _CommentsState extends ConsumerState<_Comments> {
     }
   }
 
-  Future<void> _write() async {
-    final text = await showKitPrompt(context, title: tr('Add a comment'), hint: tr('Say something kind'), maxLines: 4, confirm: tr('Post'));
+  Future<void> _write([String draft = '']) async {
+    final text = await showKitPrompt(context, title: tr('Add a comment'), hint: tr('Say something kind'), initial: draft, maxLines: 4, confirm: tr('Post'));
     if (text == null || text.trim().isEmpty || !mounted) return;
+    await _post(text.trim());
+  }
+
+  /// Shows the comment at once as "Posting…"; if it doesn't go, it stays,
+  /// with Try again and Edit, so nothing typed is lost.
+  Future<void> _post(String text) async {
+    setState(() => _posting = (text: text, failed: false));
     try {
-      await ref.read(apiProvider).addComment(widget.entry.id, text.trim());
+      await ref.read(apiProvider).addComment(widget.entry.id, text);
+      if (!mounted) return;
       await _load();
+      if (mounted) setState(() => _posting = null);
     } catch (e) {
-      if (mounted) {
-        showKitToast(context, apiErrorMessage(e, fallback: tr('Couldn’t post your comment. Check your connection.')), icon: Icons.info_outline_rounded);
-      }
+      if (!mounted) return;
+      setState(() => _posting = (text: text, failed: true));
+      showKitError(context, apiErrorMessage(e, fallback: tr('Couldn’t post your comment. Check your connection.')), offline: e is! ApiException);
     }
   }
 
-  Future<void> _delete(Map<String, dynamic> c) async {
-    try {
-      await ref.read(apiProvider).deleteComment(c['id'] as String);
-      await _load();
-    } catch (_) {
-      if (mounted) showKitToast(context, tr('Couldn’t remove it. Check your connection.'), icon: Icons.cloud_off_rounded);
-    }
+  /// Gone at once, back with Undo; removed from Cloro once the toast has.
+  void _delete(Map<String, dynamic> c) {
+    final id = c['id'] as String;
+    final api = ref.read(apiProvider);
+    final feed = ref.read(journalFeedProvider.notifier);
+    final entry = widget.entry.id;
+    final left = (_items ?? const []).where((x) => x['id'] != id && !_hidden.contains(x['id'])).length;
+    setState(() => _hidden.add(id));
+    showUndoToast(
+      context,
+      tr('Comment removed'),
+      icon: Icons.delete_outline_rounded,
+      onUndo: () {
+        if (mounted) setState(() => _hidden.remove(id));
+      },
+      onDone: () async {
+        try {
+          await api.deleteComment(id);
+          feed.setComments(entry, left);
+        } catch (_) {
+          if (!mounted) return;
+          setState(() => _hidden.remove(id));
+          showKitError(context, tr('Couldn’t remove it. Check your connection.'), offline: true);
+        }
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final kit = Kit.of(context);
-    final items = _items;
+    final items = _items?.where((c) => !_hidden.contains(c['id'])).toList();
     final now = DateTime.now();
+    final posting = _posting;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       if (_failed)
-        Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(tr('Couldn’t load comments.'), style: kit.caption))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(children: [
+            Expanded(child: Text(tr('Couldn’t load comments.'), style: kit.caption)),
+            KitButton.secondary(
+              label: tr('Try again'),
+              compact: true,
+              onPressed: () {
+                setState(() => _failed = false);
+                _load();
+              },
+            ),
+          ]),
+        )
       else if (items == null)
         const Padding(padding: EdgeInsets.all(24), child: Center(child: KitSpinner()))
-      else if (items.isEmpty)
+      else if (items.isEmpty && posting == null)
         Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(tr('No comments yet. Be the first.'), style: kit.caption))
       else
         for (final c in items)
@@ -506,8 +554,36 @@ class _CommentsState extends ConsumerState<_Comments> {
                 KitIconButton(icon: Icons.delete_outline_rounded, semanticLabel: tr('Remove comment'), onPressed: () => _delete(c)),
             ]),
           ),
+      // Yours, on its way (or kept, to try again).
+      if (posting != null)
+        Opacity(
+          opacity: posting.failed ? 1 : 0.6,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              PersonAvatar(name: tr('You'), size: 32),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: tr('You'), style: kit.strong),
+                    TextSpan(text: '  ${posting.failed ? tr('Not posted') : tr('Posting…')}', style: kit.caption.copyWith(color: posting.failed ? kit.danger : null)),
+                  ])),
+                  const SizedBox(height: 2),
+                  Text(posting.text, style: kit.body),
+                  if (posting.failed)
+                    Wrap(spacing: 4, children: [
+                      KitButton.ghost(label: tr('Try again'), compact: true, onPressed: () => _post(posting.text)),
+                      KitButton.ghost(label: tr('Edit'), compact: true, onPressed: () => _write(posting.text)),
+                      KitButton.ghost(label: tr('Discard'), compact: true, onPressed: () => setState(() => _posting = null)),
+                    ]),
+                ]),
+              ),
+            ]),
+          ),
+        ),
       KitGroup(divided: true, children: [
-        KitRow(icon: Icons.edit_rounded, title: tr('Add a comment'), chevron: false, onTap: _write),
+        KitRow(icon: Icons.edit_rounded, title: tr('Add a comment'), chevron: false, onTap: posting?.failed ?? false ? () => _write(posting!.text) : _write),
       ]),
     ]);
   }

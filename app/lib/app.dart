@@ -63,7 +63,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ]),
           StatefulShellBranch(preload: true, routes: [GoRoute(path: '/library', builder: (c, s) => const LibraryScreen())]),
-          StatefulShellBranch(preload: true, routes: [GoRoute(path: '/notebook', builder: (c, s) => const NotebookScreen())]),
+          StatefulShellBranch(preload: true, routes: [
+            GoRoute(
+              path: '/notebook',
+              builder: (c, s) => NotebookScreen(tab: s.uri.queryParameters['tab'], at: s.uri.queryParameters['at']),
+            ),
+          ]),
           StatefulShellBranch(preload: true, routes: [GoRoute(path: '/journal', builder: (c, s) => const JournalScreen())]),
           StatefulShellBranch(preload: true, routes: [GoRoute(path: '/profile', builder: (c, s) => const ProfileScreen())]),
         ],

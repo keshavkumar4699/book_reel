@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'haptics.dart';
 import 'kit.dart';
@@ -485,16 +486,29 @@ void showKitToast(
   String? emoji,
   String? actionLabel,
   VoidCallback? onAction,
+  VoidCallback? onClosed,
   Duration duration = const Duration(milliseconds: 2200),
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
+  if (overlay == null) {
+    onClosed?.call();
+    return;
+  }
   final kit = Kit.of(context);
   // One at a time: a new toast replaces the last, even one shown in the
-  // same frame (not built yet).
-  final old = _toast;
+  // same frame (not built yet); the last one is closed as it goes.
+  final old = _toast, oldClosed = _toastClosed;
   _toast = null;
+  _toastClosed = null;
   if (old != null) old.remove();
+  oldClosed?.call();
+  var closed = false;
+  void close() {
+    if (closed) return;
+    closed = true;
+    onClosed?.call();
+  }
+
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (_) => _Toast(
@@ -507,12 +521,71 @@ void showKitToast(
       duration: actionLabel == null ? duration : duration + const Duration(milliseconds: 1600),
       onGone: () {
         if (entry.mounted) entry.remove();
-        if (identical(_toast, entry)) _toast = null;
+        if (identical(_toast, entry)) {
+          _toast = null;
+          _toastClosed = null;
+        }
+        close();
       },
     ),
   );
   _toast = entry;
+  _toastClosed = close;
   overlay.insert(entry);
+}
+
+/// What the toast showing now does as it goes (replaced or timed out).
+VoidCallback? _toastClosed;
+
+/// A change that can be taken back for a few seconds: "Highlight removed ·
+/// Undo". [onUndo] puts it back; [onDone] runs once the toast has gone
+/// without an undo (to finish what can't be undone, such as deleting files).
+void showUndoToast(
+  BuildContext context,
+  String message, {
+  required VoidCallback onUndo,
+  VoidCallback? onDone,
+  IconData? icon,
+  String? emoji,
+}) {
+  var undone = false;
+  showKitToast(
+    context,
+    message,
+    icon: icon,
+    emoji: emoji,
+    actionLabel: tr('Undo'),
+    duration: const Duration(milliseconds: 2800),
+    onAction: () {
+      if (undone) return;
+      undone = true;
+      Haptics.press();
+      onUndo();
+    },
+    onClosed: () {
+      if (!undone) onDone?.call();
+    },
+  );
+}
+
+/// Something that didn't work, said one way everywhere ("Couldn't …" and
+/// what to do): [message] in plain words, with **Try again** when there's a
+/// [retry], or else **Copy details** when there are [details] (the technical
+/// error, for a report). [offline]: a connection problem.
+void showKitError(BuildContext context, String message, {VoidCallback? retry, Object? details, bool offline = false}) {
+  final copy = details?.toString().trim() ?? '';
+  showKitToast(
+    context,
+    message,
+    icon: offline ? Icons.cloud_off_rounded : Icons.error_outline_rounded,
+    duration: const Duration(milliseconds: 3200),
+    actionLabel: retry != null
+        ? tr('Try again')
+        : copy.isNotEmpty
+            ? tr('Copy details')
+            : null,
+    onAction: retry ?? (copy.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: copy))),
+  );
 }
 
 class _Toast extends StatefulWidget {
@@ -612,14 +685,19 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                       Flexible(child: Text(widget.message, style: kit.strong.copyWith(fontSize: 14.5))),
                       if (widget.actionLabel != null) ...[
                         const SizedBox(width: 6),
-                        KitPressable(
-                          onTap: () {
-                            _hide();
-                            widget.onAction?.call();
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            child: Text(widget.actionLabel!, style: kit.strong.copyWith(fontSize: 14.5, color: kit.ink, decoration: TextDecoration.underline)),
+                        // A long action (or a long translation) wraps, never spills out.
+                        Flexible(
+                          child: KitPressable(
+                            onTap: () {
+                              _hide();
+                              widget.onAction?.call();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Text(widget.actionLabel!,
+                                  textAlign: TextAlign.center,
+                                  style: kit.strong.copyWith(fontSize: 14.5, color: kit.ink, decoration: TextDecoration.underline)),
+                            ),
                           ),
                         ),
                       ],

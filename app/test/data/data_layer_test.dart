@@ -220,6 +220,85 @@ void main() {
     expect(container.read(notebookProvider).highlightsIn('b', 'c0.b0.s1').single.id, a.id);
   });
 
+  test('removed notes come back where they were (Undo); reflections can be rewritten', () {
+    final n = container.read(notebookProvider.notifier);
+    final a = n.addHighlight(bookId: 'b', bookTitle: 'Book', sid: 'c0.b0.s0', text: 'First.');
+    final b = n.addHighlight(bookId: 'b', bookTitle: 'Book', sid: 'c0.b0.s1', text: 'Second.');
+    expect(container.read(notebookProvider).highlights.map((h) => h.id), [b.id, a.id]);
+    final (removed, at) = n.removeHighlight(a.id)!;
+    expect(container.read(notebookProvider).highlights.map((h) => h.id), [b.id]);
+    n.restoreHighlight(removed, at);
+    n.restoreHighlight(removed, at); // twice: still once
+    expect(container.read(notebookProvider).highlights.map((h) => h.id), [b.id, a.id]);
+    expect(n.removeHighlight('gone'), isNull);
+
+    for (final (i, sid) in ['c0.b0.s0', 'c0.b0.s1', 'c0.b0.s2'].indexed) {
+      n.toggleSaved(SavedCard(id: 's$i', bookId: 'b', bookTitle: 'Book', author: 'A', chapterTitle: 'One', startSid: sid, text: 'Text $i', createdAt: DateTime(2026, 1, i + 1)));
+    }
+    final saved = n.removeSaved('s1')!;
+    n.restoreSaved(saved.$1, saved.$2);
+    expect(container.read(notebookProvider).saved.map((c) => c.id), ['s2', 's1', 's0']);
+
+    n.addWord(word: 'serene', meaning: 'calm', sentence: 'A serene lake.', bookTitle: 'Book');
+    n.addWord(word: 'lucid', meaning: 'clear', sentence: 'A lucid account.', bookTitle: 'Book');
+    final before = container.read(notebookProvider).words.map((w) => w.word).toList();
+    final word = n.removeWord('serene')!;
+    n.restoreWord(word.$1, word.$2);
+    expect(container.read(notebookProvider).words.map((w) => w.word), before);
+
+    n.addReflection(bookTitle: 'Book', chapterTitle: 'One', text: 'Walk more.');
+    final r = container.read(notebookProvider).reflections.single;
+    n.editReflection(r.id, '  Walk every morning.  ');
+    n.editReflection(r.id, '   ');
+    expect(container.read(notebookProvider).reflections.single.text, 'Walk every morning.');
+    expect(container.read(notebookProvider).reflections.single.createdAt, r.createdAt);
+    final gone = n.removeReflection(r.id)!;
+    expect(container.read(notebookProvider).reflections, isEmpty);
+    n.restoreReflection(gone.$1, gone.$2);
+    expect(container.read(notebookProvider).reflections.single.text, 'Walk every morning.');
+  });
+
+  test('a removed book waits for Undo before its files go; the starter book comes back only when asked', () async {
+    final library = container.read(libraryProvider.notifier);
+    final meta = (await library.ensureStarterBook())!;
+    final content = File(store.blobPath('${meta.id}.content.json'));
+    expect(content.existsSync(), isTrue);
+
+    // Taken out: off the shelf, files kept; put back as it was.
+    library.updatePosition(meta.id, sid: 'c3.b2.s1', progress: 0.3);
+    final out = library.takeOut(meta.id)!;
+    expect(container.read(libraryProvider), isEmpty);
+    expect(content.existsSync(), isTrue, reason: 'kept for an Undo');
+    library.putBack(out);
+    expect(container.read(libraryProvider).single.positionSid, 'c3.b2.s1');
+    await library.forget(meta.id);
+    expect(content.existsSync(), isTrue, reason: 'never the files of a book on the shelf');
+
+    // Removed for good: the files go, and the starter doesn't come back by itself.
+    library.takeOut(meta.id);
+    await library.forget(meta.id);
+    expect(content.existsSync(), isFalse);
+    expect(await library.ensureStarterBook(), isNull, reason: 'the flag survives later saves');
+    expect(container.read(libraryProvider), isEmpty);
+
+    // Asked for (Library → Add a free classic): there it is.
+    final again = await library.addStarterBook();
+    expect(again.id, meta.id);
+    expect(container.read(libraryProvider), hasLength(1));
+  });
+
+  test('an older install that lost the starter flag doesn’t get the book back', () async {
+    final bytes = File('assets/books/alice.epub').readAsBytesSync();
+    final library = container.read(libraryProvider.notifier);
+    final meta = await library.importBytes(bytes, 'mine.epub');
+    // As an earlier version saved it: no flag; and a second book there.
+    await store.saveDoc('library', {'books': [meta.toJson()]});
+    final fresh = ProviderContainer(overrides: [storeProvider.overrideWithValue(store)]);
+    addTearDown(fresh.dispose);
+    expect(await fresh.read(libraryProvider.notifier).ensureStarterBook(), isNull);
+    expect(store.doc('library')?['starterImported'], isTrue);
+  });
+
   test('word review moves words through spaced intervals', () {
     final now = DateTime(2026, 11, 9);
     var w = WordEntry(word: 'x', meaning: 'm', sentence: '', bookTitle: '', addedAt: now, dueAt: now);

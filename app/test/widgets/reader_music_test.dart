@@ -281,11 +281,11 @@ void main() {
     // No voice works in tests: the phone's own voice fails as it starts.
     await tester.tap(find.bySemanticsLabel('Read aloud').first);
     await tester.pump(const Duration(milliseconds: 400)); // past the wait for a double tap
-    for (var i = 0; i < 20 && find.text('Couldn’t read this aloud').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 20 && find.text('The phone’s voice couldn’t read this. Check its text-to-speech in the phone’s settings.').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump();
     }
-    expect(find.text('Couldn’t read this aloud'), findsOneWidget);
+    expect(find.text('The phone’s voice couldn’t read this. Check its text-to-speech in the phone’s settings.'), findsOneWidget);
     expect(find.bySemanticsLabel('Read aloud'), findsWidgets, reason: 'Listen is off again');
     expect(find.bySemanticsLabel('Stop reading aloud'), findsNothing);
     expect(players.last.playing, isTrue);

@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -76,6 +78,7 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        systemLinks(flutterEngine)
         // The screen stays on while reels are read aloud hands-free
         // (lib/services/screen_awake.dart): a phone that timed out would stop
         // them turning.
@@ -90,6 +93,40 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+    }
+
+    // Leaving the app on purpose (lib/services/system_links.dart): a web page
+    // (where to find DRM-free books, Google Play's payment settings) or
+    // Cloro's notification settings, when reminders were refused.
+    private fun systemLinks(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.cloro/system").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "openUrl" -> {
+                        val url = call.arguments as String
+                        if (!url.startsWith("https://")) {
+                            result.error("refused", "Only https links open", null)
+                            return@setMethodCallHandler
+                        }
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    }
+                    "notificationSettings" -> {
+                        val intent = if (Build.VERSION.SDK_INT >= 26) {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                        }
+                        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                // No app to open it with: the Dart side says so.
+                result.success(false)
             }
         }
     }

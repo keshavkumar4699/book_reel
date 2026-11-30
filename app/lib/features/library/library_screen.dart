@@ -6,13 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/book.dart';
-import '../../core/parsing/epub_parser.dart' show ParseException;
+import '../../core/parsing/epub_parser.dart' show ParseException, ParseProblem;
 import '../../data/library.dart';
 import '../../services/books_folder.dart';
 import '../../ui/kit.dart';
+import '../reader/reader_screen.dart' show ReaderScreen;
 import '../../ui/widgets.dart';
 import '../../l10n/l10n.dart';
 import 'books_folder_sheet.dart';
+import 'import_problem_sheet.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   const LibraryScreen({super.key});
@@ -37,22 +39,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['epub', 'pdf']);
     if (files.isEmpty || !mounted) return;
     setState(() => _importing = true);
+    final file = files.first;
+    (ParseProblem?, Object)? failed;
     try {
-      final file = files.first;
       final meta = await ref.read(libraryProvider.notifier).importBytes(await file.readAsBytes(), file.name);
       if (mounted) context.go('/read/${meta.id}');
     } on ParseException catch (e) {
-      _error(e.message);
+      failed = (e.problem, e);
     } catch (e) {
-      _error(tr('Could not import this file. ({error})', {'error': e}));
+      failed = (null, e);
     } finally {
       if (mounted) setState(() => _importing = false);
     }
-  }
-
-  void _error(String message) {
-    if (!mounted) return;
-    showKitDialog<void>(context, title: tr('Can’t open this book'), message: message, actions: [KitDialogAction(tr('OK'), primary: true)]);
+    // Why, in words, and what to do instead (another file, free books, tell us).
+    if (failed != null && mounted) {
+      final again = await showImportProblem(context, fileName: file.name, problem: failed.$1, details: failed.$2);
+      if (again && mounted) await _import();
+    }
   }
 
   Future<void> _bookMenu(BookMeta book) async {
@@ -71,16 +74,41 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       case 'read':
         context.go('/read/${book.id}');
       case 'restart':
-        context.go('/read/${book.id}?sid=c0.b0.s0');
+        // From its own text (not the title page), with a way back to where you were.
+        final was = book.positionSid;
+        context.go('/read/${book.id}?sid=${ReaderScreen.fromStart}');
+        if (was != null) {
+          showKitToast(context, tr('From the beginning'), icon: Icons.restart_alt_rounded, actionLabel: tr('Back to where you were'), onAction: () {
+            context.go(Uri(path: '/read/${book.id}', queryParameters: {'sid': was}).toString());
+          });
+        }
       case 'remove':
-        final ok = await showKitConfirm(
+        // Gone at once, back with Undo; its files go once the toast has.
+        final library = ref.read(libraryProvider.notifier);
+        final removed = library.takeOut(book.id);
+        if (removed == null) return;
+        showUndoToast(
           context,
-          title: tr('Remove book?'),
-          message: tr('Your highlights and saved cards stay in your Notebook.'),
-          confirm: tr('Remove'),
-          destructive: true,
+          tr('“{title}” removed', {'title': book.title}),
+          icon: Icons.delete_outline_rounded,
+          onUndo: () => library.putBack(removed),
+          onDone: () => library.forget(removed.id),
         );
-        if (ok) await ref.read(libraryProvider.notifier).remove(book.id);
+    }
+  }
+
+  bool _addingClassic = false;
+
+  /// Library → Add a free classic: the bundled book, then straight into it.
+  Future<void> _addClassic() async {
+    setState(() => _addingClassic = true);
+    try {
+      final meta = await ref.read(libraryProvider.notifier).addStarterBook();
+      if (mounted) context.go('/read/${meta.id}');
+    } catch (e) {
+      if (mounted) showKitError(context, tr('Couldn’t add the book. Try again.'), details: e);
+    } finally {
+      if (mounted) setState(() => _addingClassic = false);
     }
   }
 
@@ -168,8 +196,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               title: tr('Your library is empty'),
               message: tr('Import a DRM-free EPUB or a PDF with selectable text.'),
               action: KitButton.secondary(
-                label: tr('Add a free classic'),
-                onPressed: () => ref.read(libraryProvider.notifier).ensureStarterBook(),
+                label: _addingClassic ? tr('Adding…') : tr('Add a free classic'),
+                leading: _addingClassic ? const SizedBox(width: 18, height: 18, child: KitSpinner(size: 18)) : null,
+                onPressed: _addingClassic ? null : _addClassic,
               ),
             ),
           )

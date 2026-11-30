@@ -85,6 +85,23 @@ describe("read aloud", () => {
     expect((await say({ text: `tomorrow ${long}`.slice(0, 1500) })).statusCode).toBe(200);
   });
 
+  it("tells the app today's allowance: used and left, by plan", async () => {
+    const a = app(new SpeechService(db, new FakeProvider()));
+    const usage = async (tier = "") => (await a.inject({ method: "GET", url: `/v1/me/speech-usage${tier ? `?tier=${tier}` : ""}`, headers: device })).json();
+    expect(await usage()).toMatchObject({ available: true, chars_used: 0, chars_limit: 20_000 });
+    const text = "Alice was beginning to get very tired.";
+    await a.inject({ method: "POST", url: "/v1/tts", headers: device, payload: { text, voice: "bf_emma" } });
+    await a.inject({ method: "POST", url: "/v1/tts", headers: device, payload: { text, voice: "bf_emma" } }); // a replay: free
+    const after = await usage();
+    expect(after.chars_used).toBe(text.length);
+    expect(after.day).toBe(new Date().toISOString().slice(0, 10));
+    // Without a speech provider: nothing to count.
+    const none = app();
+    expect((await none.inject({ method: "GET", url: "/v1/me/speech-usage", headers: device })).json()).toMatchObject({ available: false, chars_limit: 0 });
+    await a.close();
+    await none.close();
+  });
+
   it("without a provider the app is told to use the phone voice", async () => {
     const res = await app().inject({ method: "POST", url: "/v1/tts", headers: device, payload: { text: "Hello there." } });
     expect(res.statusCode).toBe(503);

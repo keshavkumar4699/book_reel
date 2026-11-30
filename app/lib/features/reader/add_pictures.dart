@@ -19,7 +19,7 @@ Future<List<String>?> addPicturesFromPhone(BuildContext context, WidgetRef ref) 
     files = await pickPictures();
   } catch (e) {
     debugPrint('Picture picker unavailable: $e');
-    if (context.mounted) showKitToast(context, tr('Those pictures couldn’t be opened'), icon: Icons.broken_image_outlined);
+    if (context.mounted) showKitError(context, tr('Those pictures couldn’t be opened'));
     return null;
   }
   if (files.isEmpty) return null;
@@ -32,11 +32,7 @@ Future<List<String>?> addPicturesFromPhone(BuildContext context, WidgetRef ref) 
   final added = await UserPictures.add(picked);
   ref.invalidate(backdropsProvider);
   if (context.mounted && added.length < files.length) {
-    showKitToast(
-      context,
-      added.isEmpty ? tr('Those pictures couldn’t be opened') : tr('Some pictures couldn’t be opened'),
-      icon: Icons.broken_image_outlined,
-    );
+    showKitError(context, added.isEmpty ? tr('Those pictures couldn’t be opened') : tr('Some pictures couldn’t be opened'));
   }
   return added;
 }

@@ -27,9 +27,16 @@ class LibraryNotifier extends Notifier<List<BookMeta>> {
   List<BookMeta> _sorted(List<BookMeta> books) => [...books]
     ..sort((a, b) => (b.lastReadAt ?? b.addedAt).compareTo(a.lastReadAt ?? a.addedAt));
 
+  /// The starter book was added once (so a reader who removes it doesn't
+  /// get it back unasked).
+  bool get _starterImported => ref.read(storeProvider).doc('library')?['starterImported'] == true;
+
   void _set(List<BookMeta> books) {
     state = _sorted(books);
-    ref.read(storeProvider).saveDoc('library', {'books': state.map((b) => b.toJson()).toList()});
+    ref.read(storeProvider).saveDoc('library', {
+      'books': state.map((b) => b.toJson()).toList(),
+      if (_starterImported) 'starterImported': true,
+    });
   }
 
   BookMeta? byId(String id) => state.where((b) => b.id == id).firstOrNull;
@@ -39,16 +46,24 @@ class LibraryNotifier extends Notifier<List<BookMeta>> {
       state.where((b) => b.finishedAt == null && b.lastReadAt != null).firstOrNull ??
       state.where((b) => b.finishedAt == null).firstOrNull;
 
-  /// Imports the bundled public-domain starter book on first launch.
+  /// Imports the bundled public-domain starter book on first launch, once:
+  /// a library that already has books (an older install, whose flag an
+  /// earlier version could lose) counts as having had it.
   Future<BookMeta?> ensureStarterBook() async {
-    final store = ref.read(storeProvider);
-    if (store.doc('library')?['starterImported'] == true) return null;
+    if (_starterImported) return null;
+    if (state.isNotEmpty) {
+      await ref.read(storeProvider).saveDoc('library', {'books': state.map((b) => b.toJson()).toList(), 'starterImported': true});
+      return null;
+    }
+    return addStarterBook();
+  }
+
+  /// The bundled public-domain classic, added now (Library → Add a free
+  /// classic); the one already there if it is.
+  Future<BookMeta> addStarterBook() async {
     final data = await rootBundle.load(starterBookAsset);
     final meta = await importBytes(data.buffer.asUint8List(), 'alice.epub');
-    await store.saveDoc('library', {
-      'books': state.map((b) => b.toJson()).toList(),
-      'starterImported': true,
-    });
+    await ref.read(storeProvider).saveDoc('library', {'books': state.map((b) => b.toJson()).toList(), 'starterImported': true});
     return meta;
   }
 
@@ -84,7 +99,7 @@ class LibraryNotifier extends Notifier<List<BookMeta>> {
       await File(path).writeAsBytes(bytes, flush: true);
       content = await const PdfExtractor().extract(path, fallbackTitle: _titleFromFileName(fileName));
     } else {
-      throw ParseException('Cloro supports EPUB and PDF files.');
+      throw ParseException('Cloro supports EPUB and PDF files.', ParseProblem.notBook);
     }
 
     await store.writeBlob('$id.content.json', await compute(_encode, content));
@@ -151,7 +166,25 @@ class LibraryNotifier extends Notifier<List<BookMeta>> {
   }
 
   Future<void> remove(String bookId) async {
-    _set(state.where((b) => b.id != bookId).toList());
+    takeOut(bookId);
+    await forget(bookId);
+  }
+
+  /// Takes a book off the shelf but keeps its files, for an Undo; returns it.
+  BookMeta? takeOut(String bookId) {
+    final book = byId(bookId);
+    if (book != null) _set(state.where((b) => b.id != bookId).toList());
+    return book;
+  }
+
+  /// Puts back a book taken out a moment ago, as it was.
+  void putBack(BookMeta book) {
+    if (byId(book.id) == null) _set([...state, book]);
+  }
+
+  /// Deletes the files of a book that's no longer on the shelf.
+  Future<void> forget(String bookId) async {
+    if (byId(bookId) != null) return;
     await ref.read(storeProvider).deleteBlobsWithPrefix(bookId);
   }
 }

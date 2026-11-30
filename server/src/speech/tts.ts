@@ -100,6 +100,14 @@ export class SpeechService {
     return createHash("sha256").update(`${providerId}\n${req.voice}\n${req.speed.toFixed(2)}\n${req.text}`).digest("hex");
   }
 
+  /** Today's allowance (UTC day): characters synthesised so far, and the limit for [tier]. */
+  async usage(userId: string, tier: string): Promise<{ day: string; used: number; limit: number }> {
+    const day = this.clock().toISOString().slice(0, 10);
+    const limit = isPaidTier(tier) ? DAILY_SPEECH_CHARS.paid : DAILY_SPEECH_CHARS.free;
+    const used = await this.db.query<{ chars: number }>(`select chars from tts_usage where user_id = $1 and day = $2`, [userId, day]);
+    return { day, used: Number(used[0]?.chars ?? 0), limit };
+  }
+
   async speak(userId: string, req: SpeechRequest): Promise<SpeechAudio & { cached: boolean }> {
     const key = SpeechService.cacheKey(this.provider.id, req);
     const hit = await this.db.query<{ audio: Uint8Array; content_type: string }>(`select audio, content_type from tts_cache where key = $1`, [key]);

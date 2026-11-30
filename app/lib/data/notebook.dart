@@ -477,8 +477,22 @@ class NotebookNotifier extends Notifier<NotebookState> {
   void updateHighlight(Highlight h) =>
       _set(state.copyWith(highlights: [for (final x in state.highlights) x.id == h.id ? h : x]));
 
-  void removeHighlight(String id) =>
-      _set(state.copyWith(highlights: state.highlights.where((h) => h.id != id).toList()));
+  /// Takes highlight [id] out; returns it and where it was (for Undo).
+  (Highlight, int)? removeHighlight(String id) {
+    final at = state.highlights.indexWhere((h) => h.id == id);
+    if (at < 0) return null;
+    final h = state.highlights[at];
+    _set(state.copyWith(highlights: [...state.highlights]..removeAt(at)));
+    return (h, at);
+  }
+
+  /// Puts back a highlight removed a moment ago, where it was.
+  void restoreHighlight(Highlight h, int at) {
+    if (state.highlights.any((x) => x.id == h.id)) return;
+    _set(state.copyWith(highlights: _insert(state.highlights, h, at)));
+  }
+
+  static List<T> _insert<T>(List<T> list, T item, int at) => [...list]..insert(at.clamp(0, list.length), item);
 
   /// Toggles a saved card; returns true when the card is now saved.
   bool toggleSaved(SavedCard card) {
@@ -491,7 +505,20 @@ class NotebookNotifier extends Notifier<NotebookState> {
     return true;
   }
 
-  void removeSaved(String id) => _set(state.copyWith(saved: state.saved.where((s) => s.id != id).toList()));
+  /// Takes saved reel [id] out; returns it and where it was (for Undo).
+  (SavedCard, int)? removeSaved(String id) {
+    final at = state.saved.indexWhere((s) => s.id == id);
+    if (at < 0) return null;
+    final card = state.saved[at];
+    _set(state.copyWith(saved: [...state.saved]..removeAt(at)));
+    return (card, at);
+  }
+
+  /// Puts back a saved reel removed a moment ago, where it was.
+  void restoreSaved(SavedCard card, int at) {
+    if (state.isSaved(card.bookId, card.startSid)) return;
+    _set(state.copyWith(saved: _insert(state.saved, card, at)));
+  }
 
   /// Toggles a like; returns true when liked. [quote] keeps the reel's
   /// words, for the Profile's liked quotes.
@@ -552,7 +579,20 @@ class NotebookNotifier extends Notifier<NotebookState> {
     ]));
   }
 
-  void removeWord(String word) => _set(state.copyWith(words: state.words.where((w) => w.word != word).toList()));
+  /// Takes [word] off the list; returns it and where it was (for Undo).
+  (WordEntry, int)? removeWord(String word) {
+    final at = state.words.indexWhere((w) => w.word == word);
+    if (at < 0) return null;
+    final entry = state.words[at];
+    _set(state.copyWith(words: [...state.words]..removeAt(at)));
+    return (entry, at);
+  }
+
+  /// Puts back a word removed a moment ago, where it was (with its reviews).
+  void restoreWord(WordEntry entry, int at) {
+    if (state.words.any((w) => w.word == entry.word)) return;
+    _set(state.copyWith(words: _insert(state.words, entry, at)));
+  }
 
   /// Saves a reflection (end of a chapter) or a note on a reel ([quote]).
   void addReflection({required String bookTitle, required String chapterTitle, required String text, String? quote}) {
@@ -562,6 +602,31 @@ class NotebookNotifier extends Notifier<NotebookState> {
           id: _id(), bookTitle: bookTitle, chapterTitle: chapterTitle, text: text.trim(), createdAt: DateTime.now(), quote: quote),
       ...state.reflections,
     ]));
+  }
+
+  /// A reflection rewritten; an empty text leaves it as it was.
+  void editReflection(String id, String text) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    _set(state.copyWith(reflections: [
+      for (final r in state.reflections)
+        r.id == id ? Reflection(id: r.id, bookTitle: r.bookTitle, chapterTitle: r.chapterTitle, text: t, createdAt: r.createdAt, quote: r.quote) : r,
+    ]));
+  }
+
+  /// Takes reflection [id] out; returns it and where it was (for Undo).
+  (Reflection, int)? removeReflection(String id) {
+    final at = state.reflections.indexWhere((r) => r.id == id);
+    if (at < 0) return null;
+    final r = state.reflections[at];
+    _set(state.copyWith(reflections: [...state.reflections]..removeAt(at)));
+    return (r, at);
+  }
+
+  /// Puts back a reflection removed a moment ago, where it was.
+  void restoreReflection(Reflection r, int at) {
+    if (state.reflections.any((x) => x.id == r.id)) return;
+    _set(state.copyWith(reflections: _insert(state.reflections, r, at)));
   }
 
   String newId() => _id();

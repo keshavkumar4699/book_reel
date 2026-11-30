@@ -30,14 +30,31 @@ Color notebookShade(Kit kit, Color hue) => Color.alphaBlend(hue.withValues(alpha
 /// words and reflections, with Markdown export. All shows them together,
 /// newest first, each kind on its own very light shade.
 class NotebookScreen extends ConsumerStatefulWidget {
-  const NotebookScreen({super.key});
+  const NotebookScreen({super.key, this.tab, this.at});
+
+  /// The tab to show from a link (saved, highlights, words, reflections),
+  /// and when the link was made (the same tab asked for again).
+  final String? tab;
+  final String? at;
 
   @override
   ConsumerState<NotebookScreen> createState() => _NotebookScreenState();
 }
 
 class _NotebookScreenState extends ConsumerState<NotebookScreen> {
-  _Tab _tab = _Tab.all;
+  late _Tab _tab = _linked ?? _Tab.all;
+
+  _Tab? get _linked => _Tab.values.where((t) => t.name == widget.tab).firstOrNull;
+
+  @override
+  void didUpdateWidget(NotebookScreen old) {
+    super.didUpdateWidget(old);
+    final t = _linked;
+    if (t != null && (widget.tab != old.tab || widget.at != old.at)) _tab = t;
+  }
+
+  /// Back to the book: what every empty tab offers.
+  Widget get _keepReading => KitButton.secondary(label: tr('Keep reading'), icon: Icons.play_arrow_rounded, onPressed: () => context.go('/reading'));
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +145,12 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
     ]..sort((a, b) => b.at.compareTo(a.at));
     if (items.isEmpty) {
       return [
-        KitEmpty(emoji: '📓', title: tr('Your notebook is empty'), message: tr('Save a card, highlight a line or look up a word while reading: it all lands here.')),
+        KitEmpty(
+          emoji: '📓',
+          title: tr('Your notebook is empty'),
+          message: tr('Save a card, highlight a line or look up a word while reading: it all lands here.'),
+          action: _keepReading,
+        ),
       ];
     }
     String kind(_Tab t) => switch (t) {
@@ -189,7 +211,9 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
 
   List<Widget> _saved(BuildContext context, List<SavedCard> saved) {
     final kit = Kit.of(context);
-    if (saved.isEmpty) return [KitEmpty(emoji: '🔖', title: tr('Nothing saved yet'), message: tr('Tap 🔖 on any card to keep it here.'))];
+    if (saved.isEmpty) {
+      return [KitEmpty(emoji: '🔖', title: tr('Nothing saved yet'), message: tr('Tap 🔖 on any card to keep it here.'), action: _keepReading)];
+    }
     return [
       for (final s in saved)
         Padding(
@@ -223,7 +247,12 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
                   glass: false,
                   color: kit.inkSoft,
                   iconSize: 21,
-                  onPressed: () => ref.read(notebookProvider.notifier).removeSaved(s.id),
+                  onPressed: () {
+                    final notebook = ref.read(notebookProvider.notifier);
+                    final removed = notebook.removeSaved(s.id);
+                    if (removed == null) return;
+                    showUndoToast(context, tr('Removed from saved'), icon: Icons.bookmark_remove_rounded, onUndo: () => notebook.restoreSaved(removed.$1, removed.$2));
+                  },
                 ),
               ]),
             ]),
@@ -235,7 +264,9 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
   List<Widget> _highlights(BuildContext context, List<Highlight> highlights) {
     final kit = Kit.of(context);
     if (highlights.isEmpty) {
-      return [KitEmpty(emoji: '✨', title: tr('No highlights yet'), message: tr('Tap a sentence while reading to highlight it.'))];
+      return [
+        KitEmpty(emoji: '✨', title: tr('No highlights yet'), message: tr('Long-press a sentence while reading to highlight it.'), action: _keepReading),
+      ];
     }
     final colors = ReadingTheme.of(ReadingThemeId.paper).highlights;
     return [
@@ -250,7 +281,12 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
               padding: const EdgeInsets.only(right: 24),
               child: Icon(Icons.delete_outline_rounded, color: kit.danger),
             ),
-            onDismissed: (_) => ref.read(notebookProvider.notifier).removeHighlight(h.id),
+            onDismissed: (_) {
+              final notebook = ref.read(notebookProvider.notifier);
+              final removed = notebook.removeHighlight(h.id);
+              if (removed == null) return;
+              showUndoToast(context, tr('Highlight removed'), icon: Icons.format_color_reset_rounded, onUndo: () => notebook.restoreHighlight(removed.$1, removed.$2));
+            },
             child: KitPanel(
               onTap: () => openReel(context, bookId: h.bookId, sid: h.sid, from: 'highlight'),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -277,7 +313,9 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
   List<Widget> _words(BuildContext context, List<WordEntry> words) {
     final kit = Kit.of(context);
     if (words.isEmpty) {
-      return [KitEmpty(emoji: '🔤', title: tr('No words yet'), message: tr('Long-press any word while reading, then “Add to word list”.'))];
+      return [
+        KitEmpty(emoji: '🔤', title: tr('No words yet'), message: tr('Tap any word while reading, then “Add to word list”.'), action: _keepReading),
+      ];
     }
     final due = words.where((w) => !w.dueAt.isAfter(DateTime.now())).length;
     return [
@@ -300,7 +338,13 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
               glass: false,
               color: kit.inkSoft,
               iconSize: 20,
-              onPressed: () => ref.read(notebookProvider.notifier).removeWord(w.word),
+              onPressed: () {
+                final notebook = ref.read(notebookProvider.notifier);
+                final removed = notebook.removeWord(w.word);
+                if (removed == null) return;
+                showUndoToast(context, tr('“{word}” removed', {'word': w.word}), icon: Icons.remove_circle_outline_rounded,
+                    onUndo: () => notebook.restoreWord(removed.$1, removed.$2));
+              },
             ),
           ),
       ]),
@@ -310,14 +354,37 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
   List<Widget> _reflections(BuildContext context, List<Reflection> reflections) {
     final kit = Kit.of(context);
     if (reflections.isEmpty) {
-      return [KitEmpty(emoji: '💡', title: tr('No reflections yet'), message: tr('At the end of a chapter, write one idea you’ll use.'))];
+      return [
+        KitEmpty(emoji: '💡', title: tr('No reflections yet'), message: tr('At the end of a chapter, write one idea you’ll use.'), action: _keepReading),
+      ];
     }
+    final notebook = ref.read(notebookProvider.notifier);
     return [
       for (final r in reflections)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: KitPanel(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Tap to rewrite it; swipe it away to delete it (with Undo).
+          child: Dismissible(
+            key: ValueKey(r.id),
+            direction: DismissDirection.endToStart,
+            background: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 24),
+              child: Icon(Icons.delete_outline_rounded, color: kit.danger),
+            ),
+            onDismissed: (_) {
+              final removed = notebook.removeReflection(r.id);
+              if (removed == null) return;
+              showUndoToast(context, tr('Reflection deleted'), icon: Icons.delete_outline_rounded,
+                  onUndo: () => notebook.restoreReflection(removed.$1, removed.$2));
+            },
+            child: KitPanel(
+              onTap: () async {
+                final text = await showKitPrompt(context, title: tr('Edit reflection'), initial: r.text, maxLines: 5, maxLength: 1000);
+                if (text != null) notebook.editReflection(r.id, text);
+              },
+              semanticLabel: tr('Edit reflection'),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.text, style: kit.body),
               if (r.quote != null) ...[
                 const SizedBox(height: 6),
@@ -326,6 +393,7 @@ class _NotebookScreenState extends ConsumerState<NotebookScreen> {
               const SizedBox(height: 8),
               Text('${r.bookTitle} · ${r.chapterTitle}', style: kit.caption),
             ]),
+            ),
           ),
         ),
     ];

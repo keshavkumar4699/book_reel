@@ -142,7 +142,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       refreshSocial(ref);
       setState(() => _tab = PeopleTab.following);
     } catch (_) {
-      if (mounted) showKitToast(context, tr('Couldn’t follow. Check your connection.'), icon: Icons.cloud_off_rounded);
+      if (mounted) showKitError(context, tr('Couldn’t follow. Check your connection.'), offline: true);
     }
   }
 
@@ -162,7 +162,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       showKitToast(context, name == null ? tr('No reader found with that code.') : tr('You and {name} now follow each other 🎉', {'name': name}));
       if (name != null) refreshSocial(ref);
     } catch (_) {
-      if (mounted) showKitToast(context, tr('Couldn’t follow. Check your connection.'), icon: Icons.cloud_off_rounded);
+      if (mounted) showKitError(context, tr('Couldn’t follow. Check your connection.'), offline: true);
     }
   }
 }
@@ -219,7 +219,7 @@ class _PersonRowState extends ConsumerState<_PersonRow> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _following = !follow);
-      showKitToast(context, tr('Couldn’t update. Check your connection.'), icon: Icons.cloud_off_rounded);
+      showKitError(context, tr('Couldn’t update. Check your connection.'), offline: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

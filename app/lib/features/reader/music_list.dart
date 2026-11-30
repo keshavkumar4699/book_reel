@@ -30,7 +30,7 @@ class MusicList extends ConsumerWidget {
     if (music.tracks.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text(tr('There’s no music in the app yet: tracks added to its sounds folder play while you read.'), style: kit.caption),
+        child: Text(tr('No music comes with this version of Cloro yet, so reading is quiet for now.'), style: kit.caption),
       );
     }
     return KitGroup(children: [

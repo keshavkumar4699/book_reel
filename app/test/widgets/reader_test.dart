@@ -230,8 +230,29 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Save'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Saved to your Notebook 🔖'), findsOneWidget);
+    expect(find.text('View'), findsOneWidget, reason: 'the next step, one tap away');
     expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isTrue);
-    await tester.pump(const Duration(seconds: 3)); // let the toast time out
+    await tester.pump(const Duration(seconds: 5)); // let the toast time out
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Unsaved, and unliked: each can be taken back.
+    await tester.tap(find.bySemanticsLabel('Saved'));
+    await tester.pump(); // the toast starts on the next frame
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isFalse);
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(notebookProvider).isSaved(bookId, card.card.startSid), isTrue);
+    await tester.tap(find.bySemanticsLabel('Unlike'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Removed from liked'), findsOneWidget);
+    expect(container.read(notebookProvider).liked, isNot(contains('$bookId|${card.card.startSid}')));
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(notebookProvider).likedQuotes['$bookId|${card.card.startSid}']!.text, quote.text, reason: 'its words kept');
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Shared, the reel keeps its words as shown, with a highlight in its colour.
     final shown = card.sentences.first.sentence;
@@ -329,6 +350,14 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Remove highlight'));
     await tester.pump();
     expect(container.read(notebookProvider).highlights, isEmpty);
+    // Back with Undo, as it was.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(container.read(notebookProvider).highlights.single.text, saved.text);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 400));
 
     await tester.runAsync(() async => dir.deleteSync(recursive: true));
   });

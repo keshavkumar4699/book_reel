@@ -21,6 +21,10 @@ class ReminderService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// Stands in for Android's permission question (tests).
+  @visibleForTesting
+  Future<bool?> Function()? askForTests;
+
   // A getter: the channel's name is in the app's language.
   static NotificationDetails get _details => NotificationDetails(
     android: AndroidNotificationDetails(
@@ -47,10 +51,13 @@ class ReminderService {
     }
   }
 
-  Future<bool> requestPermission() async {
-    if (!_ready) return false;
+  /// Asks Android to let Cloro notify: true if it may, false if it was
+  /// refused, null where there's nothing to ask (not Android, or no plugin).
+  Future<bool?> requestPermission() async {
+    if (askForTests case final ask?) return ask();
+    if (!_ready) return null;
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    return await android?.requestNotificationsPermission() ?? false;
+    return android?.requestNotificationsPermission();
   }
 
   static bool isQuietHour(int hour) => hour >= quietStartHour || hour < quietEndHour;

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../data/api_client.dart';
+import '../../data/cut_reports.dart';
 import '../../services/error_reporter.dart';
 import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
@@ -23,20 +24,28 @@ String appVersionLabel([String version = ErrorReporter.version]) {
 /// it goes to the Cloro server; without, the phone's share sheet sends it
 /// (by email or any app). The app version and phone are added only if the
 /// reader leaves that on.
-Future<void> showFeedbackSheet(BuildContext context) =>
-    showKitSheet<void>(context, title: tr('Send feedback'), subtitle: tr('Ideas and problems are read by a person'), builder: (_) => const _FeedbackForm());
+/// [message] and [kind] start it off (a problem the app just met, say).
+Future<void> showFeedbackSheet(BuildContext context, {String message = '', FeedbackKind kind = FeedbackKind.idea}) => showKitSheet<void>(
+      context,
+      title: tr('Send feedback'),
+      subtitle: tr('Ideas and problems are read by a person'),
+      builder: (_) => _FeedbackForm(message: message, kind: kind),
+    );
 
 class _FeedbackForm extends ConsumerStatefulWidget {
-  const _FeedbackForm();
+  const _FeedbackForm({this.message = '', this.kind = FeedbackKind.idea});
+
+  final String message;
+  final FeedbackKind kind;
 
   @override
   ConsumerState<_FeedbackForm> createState() => _FeedbackFormState();
 }
 
 class _FeedbackFormState extends ConsumerState<_FeedbackForm> {
-  final _message = TextEditingController();
+  late final _message = TextEditingController(text: widget.message);
   final _contact = TextEditingController();
-  FeedbackKind _kind = FeedbackKind.idea;
+  late FeedbackKind _kind = widget.kind;
   bool _details = true;
   bool _sending = false;
   String? _error;
@@ -96,13 +105,17 @@ class _FeedbackFormState extends ConsumerState<_FeedbackForm> {
       messenger.pop();
       return;
     }
-    // No server: the phone's share sheet (email or any app).
+    // No server: the phone's share sheet (email or any app), with any
+    // "This cut feels wrong" reports waiting to go.
+    final cuts = ref.read(cutReportsProvider.notifier).unsent;
     final text = [
       message,
       if (contact.isNotEmpty) '\n${tr('Reply to: {contact}', {'contact': contact})}',
       if (_details) '\nCloro ${appVersionLabel()} · $_device${locale.isEmpty ? '' : ' · $locale'}',
+      for (final c in cuts) '\n${c.message}',
     ].join('\n');
     await SharePlus.instance.share(ShareParams(text: text, subject: 'Cloro feedback: ${_kind.name}'));
+    if (cuts.isNotEmpty) ref.read(cutReportsProvider.notifier).markAllSent();
     if (mounted) Navigator.of(context).pop();
   }
 

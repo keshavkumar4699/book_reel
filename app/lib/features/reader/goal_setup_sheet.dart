@@ -6,6 +6,7 @@ import '../../data/habit.dart';
 import '../../data/settings.dart';
 import '../../data/settings_provider.dart';
 import '../../services/notifications.dart';
+import '../../services/system_links.dart';
 import '../../ui/kit.dart';
 import '../../ui/theme.dart';
 import '../../l10n/l10n.dart';
@@ -35,6 +36,20 @@ Future<void> showStreakSheet(BuildContext context) => showKitSheet<void>(
       title: tr('Your streak'),
       builder: (_) => const _StreakDetails(),
     );
+
+/// Reminders need notifications: asks for them, and if the phone refuses,
+/// turns reminders back off and says so, with the way to its settings
+/// (instead of a switch that's on and a reminder that never comes).
+Future<bool> _allowReminders(BuildContext context, WidgetRef ref) async {
+  if (await ReminderService.instance.requestPermission() != false) return true;
+  ref.read(settingsProvider.notifier).update((x) => x.copyWith(reminderEnabled: false));
+  if (context.mounted) {
+    showKitToast(context, tr('Reminders need notifications'), icon: Icons.notifications_off_rounded, actionLabel: tr('Open settings'), onAction: () {
+      SystemLinks.openNotificationSettings();
+    });
+  }
+  return false;
+}
 
 Future<void> _reschedule(AppSettings s) => ReminderService.instance.scheduleDaily(
       enabled: s.reminderEnabled,
@@ -72,7 +87,7 @@ class _GoalSetupState extends ConsumerState<_GoalSetup> {
           goalSetupDone: true,
         ));
     if (reminders) {
-      await ReminderService.instance.requestPermission();
+      await _allowReminders(context, ref);
       await _reschedule(ref.read(settingsProvider));
     }
     if (mounted) Navigator.of(context).pop();
@@ -204,7 +219,7 @@ class _GoalEditor extends ConsumerWidget {
               value: s.reminderEnabled,
               onChanged: (v) async {
                 n.update((x) => x.copyWith(reminderEnabled: v));
-                if (v) await ReminderService.instance.requestPermission();
+                if (v && context.mounted) await _allowReminders(context, ref);
                 await _reschedule(ref.read(settingsProvider));
               },
             ),

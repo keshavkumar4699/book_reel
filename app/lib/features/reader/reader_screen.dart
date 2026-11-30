@@ -17,6 +17,7 @@ import '../../core/text/lyric_layout.dart';
 import '../../core/text/lexicon.dart';
 import '../../data/api_client.dart';
 import '../../data/book_voice.dart';
+import '../../data/cut_reports.dart';
 import '../../data/habit.dart';
 import '../../data/lexicon_loader.dart';
 import '../../data/library.dart';
@@ -41,6 +42,8 @@ import '../../ui/typography.dart';
 import '../../ui/vibes.dart';
 import '../../ui/widgets.dart';
 import '../room/reading_room.dart';
+import '../settings/feedback_sheet.dart';
+import 'cut_report_sheet.dart';
 import '../share/progress_shares.dart';
 import '../share/share_sheet.dart';
 import 'cards/special_cards.dart';
@@ -88,6 +91,10 @@ class ReaderScreen extends ConsumerStatefulWidget {
 
   final String bookId;
   final String? startSid;
+
+  /// A [startSid] for the beginning of the book's own text (past the title
+  /// page and the copyright).
+  static const fromStart = 'start';
 
   /// Shown in the Reading tab (with the tab bar under the controls).
   final bool embedded;
@@ -297,7 +304,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       try {
         await ref.read(pictureLookProvider(pictureLookKey(source, MediaQuery.sizeOf(context))).future);
       } catch (_) {
-        if (mounted) showKitToast(_ui, tr('Couldn’t open that picture'), icon: Icons.broken_image_outlined);
+        if (mounted) showKitError(_ui, tr('Couldn’t open that picture'));
         return;
       }
     }
@@ -430,9 +437,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       // Rebuilt (recaps arrived, the AI's cut, a new text size): the same reel.
       index = feedIndexAfterRebuild(_feed, _page, feed);
     } else {
-      // Where the reader is: an explicit start, or the saved position.
-      final (String? anchor, int offset) =
-          widget.startSid != null ? (widget.startSid, 0) : (meta?.positionSid, meta?.positionOffset ?? 0);
+      // Where the reader is: an explicit start (or [ReaderScreen.fromStart]:
+      // the book's own text, from the beginning), or the saved position.
+      final (String? anchor, int offset) = widget.startSid == ReaderScreen.fromStart
+          ? (null, 0)
+          : widget.startSid != null
+              ? (widget.startSid, 0)
+              : (meta?.positionSid, meta?.positionOffset ?? 0);
       index = feedIndexForSid(feed, anchor, offset: offset);
       // A book opened for the first time starts at its own text (the
       // introduction or first chapter), past the title page and copyright.
@@ -855,7 +866,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
         _spoken = null;
         unawaited(ScreenAwake.keep(false));
         setState(() => _tts = false);
-        if (why == SpeechStopped.failed) showKitToast(_ui, tr('Couldn’t read this aloud'), icon: Icons.volume_off_rounded);
+        // Which voice failed, and the way on: the phone's voice reads now.
+        if (why == SpeechStopped.naturalFailed) {
+          showKitToast(_ui, tr('The natural voice stopped'), icon: Icons.volume_off_rounded, actionLabel: tr('Use the phone’s voice'), onAction: () {
+            if (mounted && !_tts) _toggleTts();
+          });
+        } else if (why == SpeechStopped.failed) {
+          showKitError(_ui, tr('The phone’s voice couldn’t read this. Check its text-to-speech in the phone’s settings.'));
+        }
       },
     );
   }
@@ -941,10 +959,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     return runs;
   }
 
+  /// Likes or unlikes the reel; an unlike can be taken back (its words are
+  /// kept until then, for the Profile's liked quotes).
+  void _toggleLike(BookContent book, FeedItem item) {
+    final sid = item.anchorSid;
+    if (sid == null) return;
+    final notebook = ref.read(notebookProvider.notifier);
+    final quote = ref.read(notebookProvider).likedQuotes['${widget.bookId}|$sid'];
+    final liked = notebook.toggleLike(widget.bookId, sid, quote: () => _likedQuote(book, item));
+    if (liked) return;
+    showUndoToast(_ui, tr('Removed from liked'), icon: Icons.favorite_border_rounded,
+        onUndo: () => notebook.like(widget.bookId, sid, quote: quote ?? _likedQuote(book, item)));
+  }
+
   void _toggleSave(BookContent book, FeedItem item) {
     final card = item.card;
     if (card == null) return;
     final notebook = ref.read(notebookProvider.notifier);
+    final before = ref.read(notebookProvider).saved;
+    final was = before.indexWhere((x) => x.bookId == widget.bookId && x.startSid == item.anchorSid);
     final saved = notebook.toggleSaved(SavedCard(
       id: notebook.newId(),
       bookId: widget.bookId,
@@ -960,11 +993,18 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     if (saved && (_meta?.isPublicDomain ?? false)) {
       _sessions.quote(widget.bookId, [for (final sid in item.shownSids) _sentences[sid]?.sentence.text ?? ''].join(' '));
     }
+    if (!saved && was >= 0) {
+      final removed = before[was];
+      showUndoToast(_ui, tr('Removed from saved'), icon: Icons.bookmark_remove_rounded, onUndo: () => notebook.restoreSaved(removed, was));
+      return;
+    }
+    // The next step, one tap away: the reel in the Notebook.
     showKitToast(
       _ui,
-      saved ? tr('Saved to your Notebook 🔖') : tr('Removed from saved'),
-      icon: saved ? Icons.bookmark_rounded : Icons.bookmark_remove_rounded,
-      duration: const Duration(milliseconds: 1600),
+      tr('Saved to your Notebook 🔖'),
+      icon: Icons.bookmark_rounded,
+      actionLabel: tr('View'),
+      onAction: () => context.go('/notebook?tab=saved&at=${DateTime.now().millisecondsSinceEpoch}'),
     );
   }
 
@@ -1090,8 +1130,50 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       case 'settings':
         context.push('/settings');
       case 'report':
-        showKitToast(_ui, tr('Thanks! Reports like this help us cut cards better.'), emoji: '✂️');
+        await _reportCut(book, s);
     }
+  }
+
+  /// "This cut feels wrong": what felt off about this reel, kept on the phone
+  /// and sent to us with the next sync. A reel too long or too short can
+  /// change the card length here and now.
+  Future<void> _reportCut(BookContent book, AppSettings s) async {
+    final item = _feed[_page];
+    final result = await showCutReportSheet(_ui, length: s.cardLength);
+    if (result == null || !mounted) return;
+    final (problem, step) = result;
+    final card = item.card;
+    final shown = card == null ? const <String>[] : item.shownSids;
+    final publicDomain = _library.byId(widget.bookId)?.isPublicDomain ?? false;
+    ref.read(cutReportsProvider.notifier).add(CutReport(
+          bookId: widget.bookId,
+          bookTitle: book.title,
+          chapter: item.chapterIndex + 1,
+          startSid: shown.firstOrNull ?? '',
+          endSid: shown.lastOrNull ?? '',
+          source: (_segments?[item.chapterIndex]?.source ?? SegmentSource.rules).name,
+          length: s.cardLength.name,
+          at: DateTime.now(),
+          problem: problem,
+          // The words only of a book that's anyone's to read.
+          text: publicDomain && card != null ? _reelText(item).trim() : '',
+        ));
+    if (step != 0) {
+      final next = CardLength.values[(s.cardLength.index + step).clamp(0, CardLength.values.length - 1)];
+      ref.read(settingsProvider.notifier).update((x) => x.copyWith(cardLength: next));
+    }
+    Haptics.success();
+    showKitToast(
+      _ui,
+      step < 0
+          ? tr('Thanks. Shorter cards from here on')
+          : step > 0
+              ? tr('Thanks. Longer cards from here on')
+              : ref.read(apiProvider).enabled
+                  ? tr('Thanks. Your report is on its way to us')
+                  : tr('Thanks. It goes with your next feedback from Settings'),
+      emoji: '✂️',
+    );
   }
 
   /// Pictures from your phone to read on (several at once): kept by the app,
@@ -1167,9 +1249,34 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     Widget body;
     final error = contentAsync.error ?? segmentsAsync.error;
     if (error != null) {
-      body = Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('${tr('Could not open this book.')}\n$error', style: TextStyle(color: readingTheme.text))));
+      // In words, with every way on: again, the Library, remove it, tell us.
+      body = _OpenFailed(
+        title: meta?.title,
+        color: readingTheme.text,
+        onRetry: () {
+          ref.invalidate(bookContentProvider(widget.bookId));
+          ref.invalidate(segmentsProvider((bookId: widget.bookId, length: settings.cardLength)));
+        },
+        onLibrary: () => context.go('/library'),
+        onRemove: meta == null
+            ? null
+            : () {
+                final library = ref.read(libraryProvider.notifier);
+                final removed = library.takeOut(meta.id);
+                if (removed == null) return;
+                context.go('/library');
+                showUndoToast(_ui, tr('“{title}” removed', {'title': meta.title}),
+                    icon: Icons.delete_outline_rounded, onUndo: () => library.putBack(removed), onDone: () => library.forget(removed.id));
+              },
+        onReport: () => showFeedbackSheet(context, kind: FeedbackKind.problem, message: 'A book won’t open: “${meta?.title ?? widget.bookId}”\n$error'),
+      );
     } else if (contentAsync.value == null || segmentsAsync.value == null || !backdropReady) {
-      body = const Center(child: KitSpinner());
+      // What's happening, not a bare spinner: opening it, then cutting it into cards.
+      body = _Opening(
+        title: meta?.title,
+        cutting: contentAsync.value != null && segmentsAsync.value == null,
+        color: readingTheme.text,
+      );
     } else {
       final book = contentAsync.value!;
       _ensureSentences(book);
@@ -1399,7 +1506,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
             ref.read(notebookProvider.notifier).saveHighlight(h, absorbed: absorbed);
             if (_meta?.isPublicDomain ?? false) _sessions.quote(widget.bookId, h.text);
           },
-          onRemoveHighlight: (id) => ref.read(notebookProvider.notifier).removeHighlight(id),
+          onRemoveHighlight: (id) {
+            final notebook = ref.read(notebookProvider.notifier);
+            final removed = notebook.removeHighlight(id);
+            if (removed == null) return;
+            showUndoToast(_ui, tr('Highlight removed'), icon: Icons.format_color_reset_rounded, onUndo: () => notebook.restoreHighlight(removed.$1, removed.$2));
+          },
           onNoteHighlight: _editNote,
           onSelecting: _setSelecting,
           streak: ref.read(habitProvider.notifier).displayStreak(),
@@ -1434,7 +1546,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
                         )
                     : null);
           },
-          onLike: () => ref.read(notebookProvider.notifier).toggleLike(widget.bookId, item.anchorSid!, quote: () => _likedQuote(book, item)),
+          onLike: () => _toggleLike(book, item),
           onSave: () => _toggleSave(book, item),
           onShare: () => _share(book, meta, item),
           onNote: () => _writeThought(book, item),
@@ -1820,7 +1932,7 @@ class _GestureGuide extends StatelessWidget {
       (Icons.translate, tr('Tap a word'), tr('Its meaning')),
       (Icons.touch_app_outlined, tr('Tap empty space'), tr('Show the music, pictures and tabs for a few seconds')),
       (Icons.border_color_rounded, tr('Long-press a word'), tr('Highlight it, then drag the handles')),
-      (Icons.more_horiz_rounded, tr('Long-press empty space'), tr('Theme, sound, contents and more')),
+      (Icons.more_horiz_rounded, tr('Long-press empty space'), tr('Contents, page mode, gestures and settings')),
       (Icons.favorite, tr('Double-tap'), tr('Like')),
       (Icons.swipe_rounded, tr('Swipe left or right'), tr('The next or previous tab')),
     ];
@@ -1856,6 +1968,83 @@ class _GestureGuide extends StatelessWidget {
               ]),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A book opening: its title, and what's happening (opening the file, then
+/// cutting it into cards, which takes a moment the first time).
+class _Opening extends StatelessWidget {
+  const _Opening({required this.title, required this.cutting, required this.color});
+
+  final String? title;
+  final bool cutting;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = Kit.of(context);
+    final line = cutting
+        ? tr('Cutting it into cards…')
+        : title == null
+            ? tr('Opening the book…')
+            : tr('Opening “{title}”…', {'title': title!});
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const KitSpinner(),
+          const SizedBox(height: 18),
+          Text(line, textAlign: TextAlign.center, style: kit.strong.copyWith(color: color.withValues(alpha: 0.85))),
+          if (cutting) ...[
+            const SizedBox(height: 6),
+            Text(tr('Only the first time: it opens at once after this.'), textAlign: TextAlign.center, style: kit.caption.copyWith(color: color.withValues(alpha: 0.65))),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+/// A book that won't open: said in words, with every way on.
+class _OpenFailed extends StatelessWidget {
+  const _OpenFailed({required this.title, required this.color, required this.onRetry, required this.onLibrary, required this.onRemove, required this.onReport});
+
+  final String? title;
+  final Color color;
+  final VoidCallback onRetry;
+  final VoidCallback onLibrary;
+  final VoidCallback? onRemove;
+  final VoidCallback onReport;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = Kit.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('📕', textAlign: TextAlign.center, style: TextStyle(fontSize: 48)),
+            const SizedBox(height: 14),
+            Text(title == null ? tr('This book won’t open') : tr('“{title}” won’t open', {'title': title!}),
+                textAlign: TextAlign.center, style: kit.heading.copyWith(color: color)),
+            const SizedBox(height: 8),
+            Text(tr('Its file may be damaged or missing. Try again; if it still won’t open, remove it and import it once more.'),
+                textAlign: TextAlign.center, style: kit.body.copyWith(color: color.withValues(alpha: 0.8))),
+            const SizedBox(height: 22),
+            KitButton(label: tr('Try again'), icon: Icons.refresh_rounded, expand: true, onPressed: onRetry),
+            const SizedBox(height: 10),
+            KitButton.secondary(label: tr('Back to library'), expand: true, onPressed: onLibrary),
+            const SizedBox(height: 4),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (onRemove != null) KitButton.ghost(label: tr('Remove it'), compact: true, onPressed: onRemove),
+              KitButton.ghost(label: tr('Tell us about it'), compact: true, onPressed: onReport),
+            ]),
+          ]),
         ),
       ),
     );

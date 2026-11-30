@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import '../models/book.dart';
 import '../models/front_matter.dart';
 import 'block_builder.dart';
-import 'epub_parser.dart' show ParseException;
+import 'epub_parser.dart' show ParseException, ParseProblem;
 
 /// A chapter start taken from the PDF outline (bookmarks). [page] is 1-based.
 class PdfChapterStart {
@@ -27,11 +27,11 @@ BookContent buildBookFromPdfPages(
   required String author,
   List<PdfChapterStart> outline = const [],
 }) {
-  if (pages.isEmpty) throw ParseException('This PDF has no pages.');
+  if (pages.isEmpty) throw ParseException('This PDF has no pages.', ParseProblem.noText);
   final emptyPages = pages.where((p) => p.replaceAll(RegExp(r'\s'), '').length < 25).length;
   if (emptyPages / pages.length > 0.2 && emptyPages > 1) {
     throw ParseException(
-        'This looks like a scanned PDF (no text layer). Cloro needs PDFs with selectable text.');
+        'This looks like a scanned PDF (no text layer). Cloro needs PDFs with selectable text.', ParseProblem.scanned);
   }
 
   final pageLines = [
@@ -141,7 +141,7 @@ BookContent buildBookFromPdfPages(
     if (blocks.isEmpty) continue;
     result.add(Chapter(index: index, title: c.title, blocks: blocks));
   }
-  if (result.isEmpty) throw ParseException('No readable text was found in this PDF.');
+  if (result.isEmpty) throw ParseException('No readable text was found in this PDF.', ParseProblem.noText);
   // Leading title, copyright and contents pages are skipped when the book opens.
   return BookContent(title: title, author: author, chapters: result, bodyStart: findBodyStart(result));
 }

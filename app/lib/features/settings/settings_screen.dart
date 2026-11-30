@@ -629,7 +629,7 @@ class MusicSettings extends ConsumerWidget {
         own > 0
             ? trn(own, 'Your track plays while you read. While reading, tap the screen for pause and play at the bottom.',
                 'Each book starts one of your {n} tracks at random, then plays on through them. While reading, tap the screen for previous, pause and next at the bottom.')
-            : tr('There’s no music in the app yet: tracks added to its sounds folder play while you read.'),
+            : tr('No music comes with this version of Cloro yet, so reading is quiet for now.'),
         style: kit.caption,
       ),
       const SizedBox(height: 12),
@@ -697,6 +697,20 @@ class _LocalVoicePanel extends ConsumerWidget {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (local.message != null) ...[
             Text(local.message!, style: kit.caption.copyWith(color: kit.danger)),
+            // The technical words, for a report: behind a button, not in the way.
+            if (local.details case final details?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KitButton.ghost(
+                  label: tr('Copy details'),
+                  icon: Icons.copy_rounded,
+                  compact: true,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: details));
+                    if (context.mounted) showKitToast(context, tr('Copied'), icon: Icons.check_rounded);
+                  },
+                ),
+              ),
             const SizedBox(height: 8),
           ],
           KitButton(
@@ -1052,7 +1066,7 @@ Future<void> _downloadData(BuildContext context, WidgetRef ref) async {
     final file = await ref.read(accountProvider).exportFile();
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: tr('My Cloro data')));
   } catch (_) {
-    if (context.mounted) showKitToast(context, tr('Couldn’t prepare the file. Try again.'), icon: Icons.error_outline_rounded);
+    if (context.mounted) showKitError(context, tr('Couldn’t prepare the file. Try again.'));
   }
 }
 
@@ -1075,7 +1089,7 @@ Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
     if (context.mounted) showKitToast(context, tr('Your account is deleted'), icon: Icons.check_rounded);
   } catch (_) {
     if (context.mounted) {
-      showKitToast(context, tr('Couldn’t reach Cloro, so nothing was deleted. Try again.'), icon: Icons.cloud_off_rounded);
+      showKitError(context, tr('Couldn’t reach Cloro, so nothing was deleted. Try again.'), offline: true);
     }
   }
 }

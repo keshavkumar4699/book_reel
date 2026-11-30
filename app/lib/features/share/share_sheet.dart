@@ -258,9 +258,9 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       if (!mounted) return;
       ok
           ? showKitToast(context, tr('Saved to your gallery (Pictures/Cloro)'), icon: Icons.check_rounded)
-          : showKitToast(context, tr('Couldn’t save it here; use Share instead'), icon: Icons.error_outline_rounded);
+          : showKitError(context, tr('Couldn’t save it here; use Share instead'));
     } catch (e) {
-      if (mounted) showKitToast(context, tr('Couldn’t save it here; use Share instead'), icon: Icons.error_outline_rounded);
+      if (mounted) showKitError(context, tr('Couldn’t save it here; use Share instead'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -278,7 +278,7 @@ class _ShareSheetState extends ConsumerState<_ShareSheet> {
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'image/png')], text: text));
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) showKitToast(context, tr('Could not share: {error}', {'error': e}), icon: Icons.error_outline_rounded);
+      if (mounted) showKitError(context, tr('Couldn’t share it. Try again.'), details: e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

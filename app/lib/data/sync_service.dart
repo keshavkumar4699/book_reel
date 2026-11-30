@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'api_client.dart';
+import 'cut_reports.dart';
 import '../core/habit/habit_engine.dart' show GoalMode, GoalUnit, dateKey;
 import 'habit.dart';
 import 'library.dart';
@@ -119,6 +120,7 @@ class SyncService {
       ('sessions', flushSessions),
       ('notebook', syncNotebook),
       ('positions', syncPositions),
+      ('cut reports', () => ref.read(cutReportsProvider.notifier).flush()),
     ]) {
       try {
         await step();

@@ -46,8 +46,12 @@ enum SpeechStopped {
   /// Something else was said over it (a word's pronunciation, a voice sample).
   interrupted,
 
-  /// Its audio couldn't be played.
+  /// The phone's voice couldn't read it.
   failed,
+
+  /// The natural voice's audio couldn't be played: it rests a while, and the
+  /// phone's voice reads meanwhile.
+  naturalFailed,
 }
 
 /// Plays one audio file at a time and says when it finished, or failed.
@@ -163,7 +167,7 @@ class ReadAloud {
       }
     }
     _onDone = null;
-    _interrupt(SpeechStopped.failed);
+    _interrupt(path != null ? SpeechStopped.naturalFailed : SpeechStopped.failed);
   }
 
   /// Ends the passage being read and tells its listener why.
