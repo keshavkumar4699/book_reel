@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -390,7 +391,21 @@ class _OnDeviceAiSettingsState extends ConsumerState<OnDeviceAiSettings> {
         final installed = localModelById(s.localModel);
         return column([
           if (ai.phase == LocalAiPhase.failed && ai.message != null) ...[
-            KitPanel(child: Text(ai.message!, style: kit.body)),
+            // The whole error, to select or copy and send.
+            KitPanel(child: SelectableText(ai.message!, style: kit.body)),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: KitButton.ghost(
+                label: tr('Copy the error'),
+                icon: Icons.copy_rounded,
+                compact: true,
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: ai.message!));
+                  if (context.mounted) showKitToast(context, tr('Copied'));
+                },
+              ),
+            ),
             const SizedBox(height: 12),
           ],
           if (ai.phase == LocalAiPhase.failed && installed != null) ...[

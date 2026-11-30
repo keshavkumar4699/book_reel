@@ -90,13 +90,71 @@ void main() {
         interests: ['Fantasy', 'History', 'Poetry', 'Science']));
     await open(tester);
     expect(find.text('@asha.reads'), findsOneWidget, reason: 'in the top bar');
-    expect(find.textContaining('she/her', findRichText: true), findsOneWidget);
-    expect(find.text('1 follower'), findsOneWidget, reason: 'Ravi follows you (from the server)');
-    expect(find.text('0 following'), findsOneWidget);
+    expect(find.text('she/her'), findsOneWidget);
+    // Under the name, Strava-style: followers, following and the streak, each a way in.
+    expect(find.bySemanticsLabel('1 follower'), findsOneWidget, reason: 'Ravi follows you (from the server)');
+    expect(find.bySemanticsLabel('0 following'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 books read'), findsOneWidget);
     expect(find.text('Classics on the commute.'), findsOneWidget);
-    expect(find.text('Fantasy · History · Poetry'), findsOneWidget, reason: 'never more than 3');
+    for (final g in ['Fantasy', 'History', 'Poetry']) {
+      expect(find.text(g), findsOneWidget);
+    }
+    expect(find.text('Science'), findsNothing, reason: 'never more than 3');
     expect(find.text('Edit profile'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
+    expect(find.bySemanticsLabel('Find people'), findsOneWidget);
+  });
+
+  testWidgets('every figure answers a tap: the days one by one, the streak, what a figure counts, a trophy, a day', (tester) async {
+    readingHistory();
+    await open(tester);
+    Future<void> scrollTo(Finder f) => tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+    Future<void> close() async {
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+    }
+
+    // This week's minutes: the seven days as bars, minutes first, then cards.
+    await tester.tap(figure('30', 'minutes'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp(r': 30 Minutes$')), findsOneWidget, reason: 'today, as a bar');
+    await tester.tap(find.text('Cards'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp(r': 12 Cards$')), findsOneWidget);
+    await close();
+
+    // The streak's figures open the streak.
+    await scrollTo(find.text('Last 12 weeks'));
+    await tester.tap(figure('5', 'day streak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your streak'), findsOneWidget);
+    await close();
+
+    // A day on the calendar: its figures under it.
+    final today = DateTime.now();
+    final cells = find.descendant(of: find.byType(StreakCalendar), matching: find.byType(GestureDetector));
+    await tester.ensureVisible(cells.last);
+    await tester.pumpAndSettle();
+    await tester.tap(cells.last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining(localDate('EEEE d MMM').format(today), findRichText: true), findsOneWidget);
+    expect(find.textContaining('30 min', findRichText: true), findsWidgets);
+
+    // A figure in Stats: what it counts.
+    await scrollTo(find.text('All time'));
+    await tester.tap(figure('3', 'reels skimmed (not counted)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('count toward nothing'), findsOneWidget);
+    await close();
+
+    // A trophy: how it's earned, and how close.
+    await scrollTo(find.bySemanticsLabel('Next trophy: First book'));
+    await tester.tap(find.bySemanticsLabel('Next trophy: First book'));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish your first book.'), findsOneWidget);
+    expect(find.text('Next to earn'), findsOneWidget);
+    expect(find.text('0 of 1'), findsOneWidget);
+    await close();
   });
 
   testWidgets('offline: no follower counts rather than false zeros', (tester) async {
@@ -108,6 +166,11 @@ void main() {
     await open(tester, container: offline);
     expect(find.textContaining('follower'), findsNothing);
     expect(find.textContaining('following'), findsNothing);
+    // Your own figures instead, and no way to find people with no server to ask.
+    expect(find.bySemanticsLabel('0 books read'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 min read in all'), findsOneWidget);
+    expect(find.bySemanticsLabel('0 reading days'), findsOneWidget);
+    expect(find.bySemanticsLabel('Find people'), findsNothing);
   });
 
   testWidgets('this week, streak, stats, trophies, books and quotes', (tester) async {
@@ -126,7 +189,7 @@ void main() {
     expect(find.text('Last 7 days'), findsOneWidget);
     expect(figure('30', 'minutes'), findsOneWidget);
     expect(colour('30', 'minutes'), kit.hue(KitHue.time));
-    expect(figure('12', 'cards'), findsNWidgets(2), reason: 'this week, and this month in Stats');
+    expect(figure('12', 'cards'), findsOneWidget, reason: 'this week (Stats are further down)');
     expect(colour('12', 'cards'), isNot(kit.activity), reason: 'one figure in colour, not all');
     // A circle round each day, today last: today's, the best of the seven, is the largest; days without reading are empty rings.
     expect(find.byType(DayCircle), findsNWidgets(7));

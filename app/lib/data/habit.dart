@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/habit/habit_engine.dart';
@@ -13,6 +15,7 @@ class HabitState {
     this.wpm = defaultWpm,
     this.booksFinished = 0,
     this.celebratedMilestone = 0,
+    this.counted = const [],
   });
 
   final Map<String, DailyStat> stats;
@@ -20,6 +23,14 @@ class HabitState {
   final double wpm;
   final int booksFinished;
   final int celebratedMilestone;
+
+  /// The cards counted as read most recently (book and first sentence), the
+  /// newest last: a card counts once, however often it's seen again (the
+  /// reel a book reopens on, a look back, a reel left and come back to).
+  final List<String> counted;
+
+  /// How many counted cards are remembered.
+  static const countedKept = 600;
 
   DailyStat today(DateTime now) => stats[dateKey(now)] ?? const DailyStat();
 
@@ -33,6 +44,7 @@ class HabitState {
     double? wpm,
     int? booksFinished,
     int? celebratedMilestone,
+    List<String>? counted,
   }) =>
       HabitState(
         stats: stats ?? this.stats,
@@ -40,6 +52,7 @@ class HabitState {
         wpm: wpm ?? this.wpm,
         booksFinished: booksFinished ?? this.booksFinished,
         celebratedMilestone: celebratedMilestone ?? this.celebratedMilestone,
+        counted: counted ?? this.counted,
       );
 
   Map<String, dynamic> toJson() => {
@@ -48,6 +61,7 @@ class HabitState {
         'wpm': wpm,
         'booksFinished': booksFinished,
         'celebrated': celebratedMilestone,
+        'counted': counted,
       };
 
   factory HabitState.fromJson(Map<String, dynamic> j) => HabitState(
@@ -58,14 +72,25 @@ class HabitState {
         wpm: ((j['wpm'] as num?) ?? defaultWpm).toDouble().clamp(minWpm, maxWpm).toDouble(),
         booksFinished: (j['booksFinished'] as int?) ?? 0,
         celebratedMilestone: (j['celebrated'] as int?) ?? 0,
+        counted: [for (final c in (j['counted'] as List?) ?? const []) c as String],
       );
 }
 
 class CardRecord {
-  const CardRecord({required this.verified, required this.goalJustMet, required this.streak, this.milestone, this.minutes = 0});
+  const CardRecord({
+    required this.verified,
+    required this.goalJustMet,
+    required this.streak,
+    this.milestone,
+    this.minutes = 0,
+    this.again = false,
+  });
 
   /// Really read: it counts toward everything. A skimmed card counts toward nothing.
   final bool verified;
+
+  /// Counted already (seen again): it counts toward nothing.
+  final bool again;
 
   /// Reading minutes credited (0 when skimmed).
   final double minutes;
@@ -107,6 +132,10 @@ class HabitNotifier extends Notifier<HabitState> {
   /// SyncService).
   CardRecord recordCard({required int words, required int dwellMs, String? bookId, String? cardRef}) {
     final now = clock();
+    // A card counts once: seen again, it adds nothing (and isn't sent again).
+    if (cardRef != null && state.counted.contains(cardRef)) {
+      return CardRecord(verified: false, goalJustMet: false, streak: state.streak.current, again: true);
+    }
     if (bookId != null && cardRef != null && ref.read(apiProvider).enabled) _enqueue(bookId, cardRef, words, dwellMs, now);
     final goal = ref.read(settingsProvider).goal;
     final result = evaluateDwell(words: words, dwellMs: dwellMs, wpm: state.wpm);
@@ -126,11 +155,15 @@ class HabitNotifier extends Notifier<HabitState> {
       }
       if (streak.current < celebrated) celebrated = 0; // streak restarted
     }
+    final counted = cardRef != null && result.verified
+        ? [...state.counted, cardRef].skip(math.max(0, state.counted.length + 1 - HabitState.countedKept)).toList()
+        : state.counted;
     _set(state.copyWith(
       stats: {...state.stats, key: after},
       streak: streak,
       wpm: result.updatedWpm,
       celebratedMilestone: celebrated,
+      counted: counted,
     ));
     return CardRecord(verified: result.verified, goalJustMet: justMet, streak: streak.current, milestone: milestone, minutes: result.minutes);
   }

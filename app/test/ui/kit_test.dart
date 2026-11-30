@@ -54,7 +54,8 @@ void main() {
     expect(Kit.gradient.colors, [const Color(0xFFFF3131), const Color(0xFFFF914D)]);
     expect(Kit.appLight.accent, const Color(0xFFFF3131));
     // Only these places may use the logo red (or its gradient).
-    const allowed = ['local_fire_department', 'favorite', 'Heart', 'liked', 'ShareTemplate', 'KitBadge', 'badge'];
+    // (The Premium screen wears the logo's colours too.)
+    const allowed = ['local_fire_department', 'favorite', 'Heart', 'liked', 'ShareTemplate', 'KitBadge', 'badge', 'Premium'];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
       if (f.path.endsWith('ui/theme.dart')) continue;
       final lines = f.readAsLinesSync();

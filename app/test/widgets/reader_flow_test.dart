@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:book_reel/core/models/reel_card.dart';
 import 'package:book_reel/core/segmentation/rule_segmenter.dart';
+import 'package:book_reel/core/text/lyric_layout.dart';
 import 'package:book_reel/data/habit.dart';
 import 'package:book_reel/data/json_store.dart';
 import 'package:book_reel/data/library.dart';
@@ -57,7 +59,7 @@ void main() {
       });
       bookId = (await container.read(libraryProvider.notifier).ensureStarterBook())!.id;
       if (startAt != null) {
-        await container.read(segmentsProvider((bookId: bookId, length: CardLength.standard)).future);
+        await container.read(segmentsProvider((bookId: bookId, length: container.read(settingsProvider).cardLength)).future);
         start = startAt(container, bookId);
       }
     });
@@ -136,6 +138,78 @@ void main() {
       await settle(tester);
     }
     expect(verified(), 1);
+  });
+
+  testWidgets('a look at the reel a book opens on counts nothing; reading on from it does, once', (tester) async {
+    var now = DateTime(2026, 11, 30, 9);
+    ReaderScreen.clock = () => now;
+    late SegmentCard before;
+    // The book reopens (where it was left) on a short card, whole on one reel.
+    final (c, _) = await open(tester, settings: (s) => s.copyWith(cardLength: CardLength.snack), startAt: (c, id) {
+      final cards = c.read(segmentsProvider((bookId: id, length: CardLength.snack))).value![1]!.cards;
+      final budget = reelWordBudget(
+          screen: const Size(360, 780), topInset: 0, bottomInset: 0, fontSize: c.read(settingsProvider).fontSize, length: CardLength.snack);
+      final i = cards.indexWhere((k) => k.wordCount * maxWordRoom <= budget, 3);
+      before = cards[i - 1];
+      return cards[i].startSid;
+    });
+    final card = tester.widget<PostCard>(find.byType(PostCard));
+    expect(card.lines, isNull, reason: 'the whole card on one reel');
+    expect(card.spotlight, isFalse);
+    int verified() => c.read(habitProvider).totalVerifiedCards;
+    String onScreen() {
+      final cards = find.byType(PostCard).evaluate();
+      return cards.isEmpty ? '' : (cards.single.widget as PostCard).card.startSid;
+    }
+
+    void away() {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void back() {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    // Two minutes on it, then the app is left: only a look.
+    now = now.add(const Duration(minutes: 2));
+    away();
+    await tester.pump();
+    expect(verified(), 0, reason: 'a look at the reel the book opened on counts nothing');
+    back();
+    await tester.pump();
+
+    // Read on from it: it counts, its time from the look included.
+    now = now.add(const Duration(seconds: 2));
+    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    await settle(tester);
+    expect(verified(), 1, reason: 'two minutes and two seconds on it');
+
+    // Back to it and on again: a card counts once.
+    await tester.fling(find.byType(PageView), const Offset(0, 500), 1500);
+    await settle(tester);
+    expect(onScreen(), card.card.startSid);
+    now = now.add(const Duration(minutes: 1));
+    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    await settle(tester);
+    expect(verified(), 1, reason: 'counted already');
+
+    // Reels swiped in this visit: the one on screen counts as the app is
+    // left. Back to the end of the card before, a minute on it.
+    for (var i = 0; i < 8 && onScreen() != before.startSid; i++) {
+      await tester.fling(find.byType(PageView), const Offset(0, 500), 1500);
+      await settle(tester);
+    }
+    expect(onScreen(), before.startSid);
+    now = now.add(const Duration(minutes: 1));
+    away();
+    await tester.pump();
+    expect(verified(), 2, reason: 'read in this visit: the reel on screen counts as the app goes');
+    back();
+    await tester.pump();
   });
 
   testWidgets('a feed rebuilt under the reader keeps the same reel on screen', (tester) async {

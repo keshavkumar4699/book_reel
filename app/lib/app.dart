@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'data/settings.dart';
 import 'data/settings_provider.dart';
 import 'data/sync_service.dart';
+import 'data/usage.dart';
 import 'services/billing.dart';
 import 'services/books_folder.dart';
 import 'features/friends/friends_screen.dart';
@@ -18,6 +19,7 @@ import 'features/library/library_screen.dart';
 import 'features/notebook/notebook_screen.dart';
 import 'features/notebook/word_review_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/premium/premium_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/reader/reader_screen.dart';
 import 'features/reader/reading_tab.dart';
@@ -106,6 +108,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/u/:id', parentNavigatorKey: _rootKey, builder: (c, s) => ReaderProfileScreen(id: s.pathParameters['id']!)),
       GoRoute(path: '/settings', parentNavigatorKey: _rootKey, builder: (c, s) => const SettingsScreen()),
+      // Cloro Lite, over everything: it rises in and fades.
+      GoRoute(
+        path: '/premium',
+        parentNavigatorKey: _rootKey,
+        pageBuilder: (c, s) => CustomTransitionPage(
+          key: s.pageKey,
+          fullscreenDialog: true,
+          transitionDuration: const Duration(milliseconds: 420),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
+          child: const PremiumScreen(),
+          transitionsBuilder: (context, animation, _, child) {
+            final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+            return FadeTransition(
+              opacity: a,
+              child: SlideTransition(position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a), child: child),
+            );
+          },
+        ),
+      ),
       GoRoute(path: '/review', parentNavigatorKey: _rootKey, builder: (c, s) => const WordReviewScreen()),
       GoRoute(path: '/licenses', parentNavigatorKey: _rootKey, builder: (c, s) => const LicensesScreen()),
       GoRoute(
@@ -163,8 +184,33 @@ class _BookReelAppState extends ConsumerState<BookReelApp> with WidgetsBindingOb
       // Listen for Play purchases from the start (some complete while the app is closed).
       ref.read(billingProvider);
       _lookInBooksFolder();
+      _opened();
     });
   }
+
+  /// When the app went to the background.
+  DateTime? _awaySince;
+
+  /// The app is opened (or back after a long while): today counts as a day
+  /// of use, and on the Free plan, after [premiumAfterDays] days of use, the
+  /// premium screen comes first.
+  void _opened({bool back = false}) {
+    final now = DateTime.now();
+    ref.read(usageProvider.notifier).recordOpen(now);
+    final away = _awaySince;
+    _awaySince = null;
+    // Back after a moment (a message, a call): straight back to the book.
+    if (back && (away == null || now.difference(away) < premiumAgainAfter)) return;
+    if (!premiumDue(usage: ref.read(usageProvider), settings: ref.read(settingsProvider), now: now)) return;
+    final router = ref.read(routerProvider);
+    final at = router.routerDelegate.currentConfiguration.uri.path;
+    // Never over onboarding, a link to a passage, or itself.
+    if (at == '/onboarding' || at == '/premium' || at.startsWith('/read/') || at.startsWith('/reel/')) return;
+    unawaited(router.push('/premium'));
+  }
+
+  /// Back after this long in the background counts as opening the app again.
+  static const premiumAgainAfter = Duration(hours: 1);
 
   /// New books in the books folder, if one was chosen: a few seconds after
   /// the app opens or comes back, so the reel on screen comes first.
@@ -193,9 +239,11 @@ class _BookReelAppState extends ConsumerState<BookReelApp> with WidgetsBindingOb
     if (state == AppLifecycleState.paused) {
       sync.syncNow();
       sync.stop();
+      _awaySince ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       sync.start();
       _lookInBooksFolder();
+      _opened(back: true);
     }
   }
 

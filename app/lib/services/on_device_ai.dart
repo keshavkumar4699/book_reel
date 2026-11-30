@@ -61,7 +61,7 @@ const localModels = [
   LocalModelOption(
     id: 'gemma-4-e2b',
     name: 'Gemma 4 E2B',
-    sizeBytes: 2008432640,
+    sizeBytes: 2588147712,
     minRamBytes: 7500 * 1024 * 1024,
     licence: 'Apache 2.0',
     blurb: 'Writes more clearly and asks better questions. A big download.',
@@ -426,7 +426,7 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
             phase: LocalAiPhase.failed,
             profile: state.profile,
             model: state.model,
-            message: tr('This phone couldn’t load the model ({error}). Free cards still work without it.', {'error': _short(e)}),
+            message: tr('This phone couldn’t load the model ({error}). Free cards still work without it.', {'error': _short(e, 1500)}),
           );
           job.skip();
           continue;
@@ -450,9 +450,11 @@ class OnDeviceAiController extends Notifier<OnDeviceAiState> {
     }
   }
 
-  static String _short(Object e) {
+  /// An error, cut to [max] characters (the engine's can run long; enough
+  /// is kept to tell what failed).
+  static String _short(Object e, [int max = 240]) {
     final s = e.toString().replaceFirst(RegExp(r'^(Exception|StateError|Bad state): '), '');
-    return s.length > 240 ? '${s.substring(0, 237)}…' : s;
+    return s.length > max ? '${s.substring(0, max - 3)}…' : s;
   }
 }
 

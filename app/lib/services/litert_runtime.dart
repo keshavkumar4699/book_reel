@@ -16,22 +16,46 @@ class LiteRtRuntime implements LocalModelRuntime {
 
   Future<void> _init() => _ready ??= FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
 
-  /// The catalog build for each option in `localModels`.
+  /// The catalog build for each option in `localModels`. Gemma's generic
+  /// build runs on the graphics chip or, when that can't take it, on the
+  /// processor; its graphics-only build (downloaded before) can't fall back,
+  /// and failed on phones whose graphics chip refused it.
   static LiteRtLmVariant _variant(LocalModelOption model) => switch (model.id) {
-        'gemma-4-e2b' => LiteRtLmModels.gemma4E2bIt.gpu,
+        'gemma-4-e2b' => LiteRtLmModels.gemma4E2bIt.generic,
         _ => LiteRtLmModels.qwen3_0_6b.dynamicInt4,
+      };
+
+  /// Files of earlier builds of [model], replaced by [_variant]'s.
+  static List<String> _replaced(LocalModelOption model) => switch (model.id) {
+        'gemma-4-e2b' => [LiteRtLmModels.gemma4E2bIt.gpu.file.installFilename],
+        _ => const [],
       };
 
   /// Installed models are known by their file name.
   static String _file(LocalModelOption model) => _variant(model).file.installFilename;
 
+  static bool _has(List<String> installed, String file) =>
+      installed.contains(file) || installed.contains(file.replaceFirst(RegExp(r'\.litertlm$'), ''));
+
+  /// A phone whose graphics chip refused the model: later loads go straight
+  /// to the processor.
+  static bool _gpuRefused = false;
+
   @override
   Future<bool> isInstalled(LocalModelOption model) async {
     await _init();
-    final file = _file(model);
-    final stem = file.replaceFirst(RegExp(r'\.litertlm$'), '');
     final installed = await FlutterEdgeAi.listInstalledModels();
-    return installed.contains(file) || installed.contains(stem);
+    if (_has(installed, _file(model))) return true;
+    // An earlier build of it: removed (it's gigabytes), to be downloaded anew.
+    for (final old in _replaced(model)) {
+      if (!_has(installed, old)) continue;
+      try {
+        await FlutterEdgeAi.uninstallModel(old);
+      } catch (e) {
+        debugPrint('On-device AI: could not remove $old ($e)');
+      }
+    }
+    return false;
   }
 
   @override
@@ -65,15 +89,11 @@ class LiteRtRuntime implements LocalModelRuntime {
           supportImage: false,
           supportAudio: false,
         );
-    InferenceModel llm;
-    try {
-      llm = await load(null);
-    } catch (e) {
-      // A phone's GPU driver (or its memory) can refuse the model; the
-      // processor is slower, but every phone has one.
-      debugPrint('On-device AI: the GPU could not load ${model.name} ($e); trying the processor');
-      llm = await load(PreferredBackend.cpu);
-    }
+    // The graphics chip first, then the processor (the engine falls back by
+    // itself, and its error names each attempt); straight to the processor
+    // once the graphics chip has refused it on this phone.
+    final llm = await load(_gpuRefused ? PreferredBackend.cpu : null);
+    if (llm.activeBackend == PreferredBackend.cpu) _gpuRefused = true;
     return _LiteRtLlm(llm, qwen3: variant.modelType == ModelType.qwen3);
   }
 }

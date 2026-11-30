@@ -20,8 +20,10 @@ import '../../data/settings_provider.dart';
 import '../../data/sync_service.dart';
 import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
+import '../../ui/motion.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../reader/goal_setup_sheet.dart';
 import '../reader/reader_screen.dart';
 import '../share/progress_shares.dart';
 import '../share/share_sheet.dart';
@@ -64,8 +66,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final reading = ref.read(libraryProvider.notifier).current;
     final liked = notebook.likedNewestFirst;
     // Follower counts come from the server; offline they're left out.
-    final me = ref.watch(apiProvider).enabled ? ref.watch(socialMeProvider).value : null;
+    final online = ref.watch(apiProvider).enabled;
+    final me = online ? ref.watch(socialMeProvider).value : null;
     int? count(String k) => (me?[k] as num?)?.toInt();
+    final followers = count('followers'), following = count('following');
+    final finished = math.max(habit.booksFinished, books.where((b) => b.finishedAt != null).length);
+    final readingDays = habit.stats.values.where((d) => d.minutes > 0 || d.verifiedCards > 0).length;
+    final booksStat = (value: '$finished', label: trn(finished, 'book read', 'books read'), onTap: () => context.go('/library'));
 
     // The Profile tab: no back button, room for the tab bar.
     return KitPage(
@@ -75,7 +82,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       title: s.username.isEmpty ? s.displayName : '@${s.username}',
       onRefresh: me == null ? null : () async => ref.invalidate(socialMeProvider),
       actions: [
-        KitIconButton(icon: Icons.person_add_alt_1_rounded, semanticLabel: tr('Find people'), onPressed: () => context.push('/people/me?tab=following')),
+        // Following people needs the server; without one there's no one to find.
+        if (online)
+          KitIconButton(icon: Icons.person_add_alt_1_rounded, semanticLabel: tr('Find people'), onPressed: () => context.push('/people/me?tab=following')),
         KitIconButton(icon: Icons.settings_rounded, semanticLabel: tr('Settings'), onPressed: () => context.push('/settings')),
       ],
       children: [
@@ -88,13 +97,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           name: s.displayName,
           pronouns: s.pronouns,
-          followers: count('followers'),
-          following: count('following'),
-          onFollowers: () => context.push('/people/me?tab=followers'),
-          onFollowing: () => context.push('/people/me?tab=following'),
+          // Followers and following once the server knows them; your own
+          // figures otherwise. Each opens what it counts.
+          stats: followers != null && following != null
+              ? [
+                  (value: compactCount(followers), label: trn(followers, 'follower', 'followers'), onTap: () => context.push('/people/me?tab=followers')),
+                  (value: compactCount(following), label: tr('following'), onTap: () => context.push('/people/me?tab=following')),
+                  booksStat,
+                ]
+              : [
+                  booksStat,
+                  (value: _StatsSection.short(habit.totalMinutes), label: tr('read in all'), onTap: () => context.go('/journal')),
+                  (value: '$readingDays', label: trn(readingDays, 'reading day', 'reading days'), onTap: () => context.go('/journal')),
+                ],
           bio: s.bio,
           onAddBio: () => showEditProfile(context),
           reading: reading?.title,
+          readingCover: reading == null ? null : BookCover(book: reading, width: 40, radius: 5),
+          readingProgress: reading?.progress,
           onReading: reading == null ? null : () => context.go('/read/${reading.id}'),
           genres: s.interests,
           actions: [
@@ -112,7 +132,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   reading: reading?.title,
                   habit: habit,
                   streak: streak,
-                  booksFinished: math.max(habit.booksFinished, books.where((b) => b.finishedAt != null).length),
+                  booksFinished: finished,
                 ),
               ),
             ),
@@ -185,18 +205,21 @@ class _Section extends StatelessWidget {
 /// ([hue]: time and amounts blue, keeping at it green, words purple…); the
 /// headline number of a section in its kind's colour.
 class _Figure extends StatelessWidget {
-  const _Figure(this.value, this.label, {this.hue = KitHue.neutral, this.headline = false});
+  const _Figure(this.value, this.label, {this.hue = KitHue.neutral, this.headline = false, this.onTap});
   final String value;
   final String label;
   final KitHue hue;
   final bool headline;
 
+  /// What it counts, in more detail.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final kit = Kit.of(context);
-    return Semantics(
-      container: true,
-      label: '$value $label',
+    return KitPressable(
+      onTap: onTap,
+      semanticLabel: '$value $label',
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.all(3),
@@ -205,7 +228,7 @@ class _Figure extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value, style: kit.title.copyWith(fontSize: 22, color: headline ? kit.hue(hue) : null)),
+              KitCountUp(value, style: kit.title.copyWith(fontSize: 22, color: headline ? kit.hue(hue) : null)),
               Text(label, style: kit.caption.copyWith(fontSize: 12.5)),
             ]),
           ),
@@ -284,6 +307,16 @@ class _LastSevenDaysState extends State<_LastSevenDays> {
     String dayName(int i) => latest && i == 6 ? tr('Today') : name.format(days[i]);
     final title = latest ? tr('Last 7 days') : '${short.format(days.first)} – ${short.format(end)}';
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    // The books read on those days, the most recent first.
+    final bookTitles = <String, String>{};
+    for (final s in [...widget.sessions]..sort((a, b) => b.startedAt.compareTo(a.startedAt))) {
+      if (!s.startedAt.isBefore(days.first) && s.startedAt.isBefore(after)) bookTitles.putIfAbsent(s.bookId, () => s.title);
+    }
+    void week(_WeekMetric metric) => showKitSheet<void>(
+          context,
+          title: title,
+          builder: (_) => _WeekSheet(days: days, stats: stats, today: latest ? 6 : null, metric: metric, books: bookTitles),
+        );
     return _Section(
       title: title,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -309,11 +342,14 @@ class _LastSevenDaysState extends State<_LastSevenDays> {
         },
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            // Time in orange, cards in blue, words in indigo, books in pink.
-            Expanded(child: _Figure('${minutes.round()}', trn(minutes.round(), 'minute', 'minutes'), hue: KitHue.time, headline: true)),
-            Expanded(child: _Figure('$cards', trn(cards, 'card', 'cards'), hue: KitHue.activity)),
-            Expanded(child: _Figure(compactCount(words), tr('words'), hue: KitHue.pages)),
-            Expanded(child: _Figure('$read', trn(read, 'book', 'books'), hue: KitHue.books)),
+            // Time in orange, cards in blue, words in indigo, books in pink;
+            // each opens the seven days one by one.
+            Expanded(
+                child: _Figure('${minutes.round()}', trn(minutes.round(), 'minute', 'minutes'),
+                    hue: KitHue.time, headline: true, onTap: () => week(_WeekMetric.minutes))),
+            Expanded(child: _Figure('$cards', trn(cards, 'card', 'cards'), hue: KitHue.activity, onTap: () => week(_WeekMetric.cards))),
+            Expanded(child: _Figure(compactCount(words), tr('words'), hue: KitHue.pages, onTap: () => week(_WeekMetric.words))),
+            Expanded(child: _Figure('$read', trn(read, 'book', 'books'), hue: KitHue.books, onTap: () => week(_WeekMetric.minutes))),
           ]),
           const SizedBox(height: 14),
           Row(children: [
@@ -456,12 +492,15 @@ class _StreakSection extends StatelessWidget {
     final weekly = settings.goalMode == GoalMode.weekly;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(child: _Figure('$streak', weekly ? tr('week streak') : tr('day streak'), hue: KitHue.growth, headline: streak > 0)),
-        Expanded(child: _Figure('${habit.streak.best}', tr('best'), hue: KitHue.growth)),
-        Expanded(child: _Figure('$freezes', trn(freezes, 'freeze left', 'freezes left'), hue: KitHue.activity)),
+        Expanded(
+            child: _Figure('$streak', weekly ? tr('week streak') : tr('day streak'),
+                hue: KitHue.growth, headline: streak > 0, onTap: () => showStreakSheet(context))),
+        Expanded(child: _Figure('${habit.streak.best}', tr('best'), hue: KitHue.growth, onTap: () => showStreakSheet(context))),
+        Expanded(
+            child: _Figure('$freezes', trn(freezes, 'freeze left', 'freezes left'), hue: KitHue.activity, onTap: () => showStreakSheet(context))),
       ]),
       const SizedBox(height: 16),
-      StreakCalendar(stats: habit.stats, goal: settings.goal, now: DateTime.now()),
+      _CalendarWithDay(stats: habit.stats, goal: settings.goal),
       const SizedBox(height: 8),
       // GitHub's key: from no reading to the goal met.
       Row(children: [
@@ -539,19 +578,28 @@ class _StatsSection extends StatelessWidget {
     final finished = period == StatsPeriod.all
         ? math.max(habit.booksFinished, books.where((b) => b.finishedAt != null).length)
         : books.where((b) => b.finishedAt != null && period.covers(dateKey(b.finishedAt!), now)).length;
+    // Each figure says, when tapped, what it counts and how.
+    _Figure figure(String value, String label, String how, {KitHue hue = KitHue.neutral, bool headline = false}) =>
+        _Figure(value, label, hue: hue, headline: headline, onTap: () => _explain(context, value, label, how, hue));
     final figures = [
-      _Figure(_duration(minutes), tr('reading time'), hue: KitHue.time, headline: true),
-      _Figure('$cards', trn(cards, 'card', 'cards'), hue: KitHue.activity),
-      _Figure(compactCount(words), tr('words read'), hue: KitHue.pages),
+      figure(_duration(minutes), tr('reading time'), tr('Time spent on reels you really read. A reel skimmed, or only glanced at, adds none.'),
+          hue: KitHue.time, headline: true),
+      figure('$cards', trn(cards, 'card', 'cards'), tr('Cards read through. A card counts once, when you read on from its last reel.'),
+          hue: KitHue.activity),
+      figure(compactCount(words), tr('words read'), tr('The words on the cards you read.'), hue: KitHue.pages),
       // Honest about it: reels flicked past too fast to read count toward nothing.
-      _Figure('$skimmed', trn(skimmed, 'reel skimmed (not counted)', 'reels skimmed (not counted)')),
-      _Figure('$finished', trn(finished, 'book finished', 'books finished'), hue: KitHue.books, headline: finished > 0),
-      _Figure('$readingDays', trn(readingDays, 'reading day', 'reading days'), hue: KitHue.growth, headline: readingDays > 0),
-      _Figure(readingDays == 0 ? '0' : '${(minutes / readingDays).round()}', tr('minutes a reading day'), hue: KitHue.time),
+      figure('$skimmed', trn(skimmed, 'reel skimmed (not counted)', 'reels skimmed (not counted)'),
+          tr('Reels passed too quickly to have been read. They count toward nothing: not your goal, your streak or these figures.')),
+      figure('$finished', trn(finished, 'book finished', 'books finished'), tr('Books read to the end, most of their words read.'),
+          hue: KitHue.books, headline: finished > 0),
+      figure('$readingDays', trn(readingDays, 'reading day', 'reading days'), tr('Days with any reading at all.'),
+          hue: KitHue.growth, headline: readingDays > 0),
+      figure(readingDays == 0 ? '0' : '${(minutes / readingDays).round()}', tr('minutes a reading day'),
+          tr('Your reading time divided by your reading days.'), hue: KitHue.time),
       if (period == StatsPeriod.all)
-        _Figure('${notebook.words.length}', tr('words learned'), hue: KitHue.words)
+        figure('${notebook.words.length}', tr('words learned'), tr('Words you looked up and kept, in your Notebook.'), hue: KitHue.words)
       else
-        _Figure('${habit.wpm.round()}', tr('words a minute'), hue: KitHue.pages),
+        figure('${habit.wpm.round()}', tr('words a minute'), tr('Your reading speed, learned from reels read at an even pace.'), hue: KitHue.pages),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       KitSegmented<StatsPeriod>(values: StatsPeriod.values, selected: period, label: (p) => p.label, onChanged: onChanged),
@@ -564,6 +612,12 @@ class _StatsSection extends StatelessWidget {
     ]);
   }
 
+  /// Hours, or minutes under an hour, in a few characters.
+  static String short(double minutes) {
+    final m = minutes.round();
+    return m < 60 ? tr('{n} min', {'n': m}) : tr('{h} h', {'h': (m / 60).round()});
+  }
+
   static String _duration(double minutes) {
     final m = minutes.round();
     if (m < 60) return tr('{n} min', {'n': m});
@@ -573,10 +627,17 @@ class _StatsSection extends StatelessWidget {
 
 /// A milestone: earned, or the next one to aim for.
 class Trophy {
-  const Trophy(this.emoji, this.title, {required this.earned});
+  const Trophy(this.emoji, this.title, {required this.earned, this.value = 0, this.target = 0, this.how = ''});
   final String emoji;
   final String title;
   final bool earned;
+
+  /// How far along (for the next one): [value] of [target].
+  final int value;
+  final int target;
+
+  /// How it's earned.
+  final String how;
 }
 
 const _bookMilestones = [1, 5, 10, 25, 50, 100];
@@ -584,17 +645,20 @@ const _cardMilestones = [100, 500, 1000, 5000, 10000];
 
 /// Trophies earned so far, then the next of each kind.
 List<Trophy> trophiesFor({required int bestStreak, required int booksFinished, required int cards, required double bestWeekMinutes}) {
-  List<Trophy> ladder(List<int> steps, int value, String emoji, String Function(int) title) {
-    final earned = [for (final s in steps) if (value >= s) Trophy(emoji, title(s), earned: true)];
+  List<Trophy> ladder(List<int> steps, int value, String emoji, String Function(int) title, String Function(int) how) {
+    final earned = [for (final s in steps) if (value >= s) Trophy(emoji, title(s), earned: true, value: s, target: s, how: how(s))];
     final next = steps.where((s) => value < s).firstOrNull;
-    return [...earned, if (next != null) Trophy(emoji, title(next), earned: false)];
+    return [...earned, if (next != null) Trophy(emoji, title(next), earned: false, value: value, target: next, how: how(next))];
   }
 
   return [
-    ...ladder(streakMilestones, bestStreak, '🔥', (n) => tr('{n}-day streak', {'n': n})),
-    ...ladder(_bookMilestones, booksFinished, '📚', (n) => n == 1 ? tr('First book') : trn(n, '{n} book', '{n} books')),
-    ...ladder(_cardMilestones, cards, '🃏', (n) => trn(n, '{n} card', '{n} cards')),
-    if (bestWeekMinutes >= 1) Trophy('⏱️', tr('Best week: {n} min', {'n': bestWeekMinutes.round()}), earned: true),
+    ...ladder(streakMilestones, bestStreak, '🔥', (n) => tr('{n}-day streak', {'n': n}),
+        (n) => tr('Meet your daily goal {n} days in a row.', {'n': n})),
+    ...ladder(_bookMilestones, booksFinished, '📚', (n) => n == 1 ? tr('First book') : trn(n, '{n} book', '{n} books'),
+        (n) => n == 1 ? tr('Finish your first book.') : tr('Finish {n} books.', {'n': n})),
+    ...ladder(_cardMilestones, cards, '🃏', (n) => trn(n, '{n} card', '{n} cards'), (n) => tr('Read {n} cards.', {'n': n})),
+    if (bestWeekMinutes >= 1)
+      Trophy('⏱️', tr('Best week: {n} min', {'n': bestWeekMinutes.round()}), earned: true, how: tr('Your most reading in one week.')),
   ];
 }
 
@@ -624,10 +688,10 @@ class _Trophies extends StatelessWidget {
       ],
       Wrap(spacing: 10, runSpacing: 14, children: [
         for (final t in trophies)
-          Semantics(
-            container: true,
-            label: t.earned ? tr('Trophy: {title}', {'title': t.title}) : tr('Next trophy: {title}', {'title': t.title}),
+          KitPressable(
+            semanticLabel: t.earned ? tr('Trophy: {title}', {'title': t.title}) : tr('Next trophy: {title}', {'title': t.title}),
             excludeSemantics: true,
+            onTap: () => _showTrophy(context, t),
             child: Opacity(
               opacity: t.earned ? 1 : 0.38,
               child: SizedBox(
@@ -879,10 +943,14 @@ int streakLevel(DailyStat? day, GoalConfig goal) {
 /// greens: the deeper the green, the more of the day's goal was read. Days
 /// still to come this week are left blank.
 class StreakCalendar extends StatelessWidget {
-  const StreakCalendar({super.key, required this.stats, required this.goal, required this.now});
+  const StreakCalendar({super.key, required this.stats, required this.goal, required this.now, this.picked, this.onDay});
   final Map<String, DailyStat> stats;
   final GoalConfig goal;
   final DateTime now;
+
+  /// The day tapped, ringed; [onDay] when a day is tapped.
+  final DateTime? picked;
+  final ValueChanged<DateTime>? onDay;
 
   @override
   Widget build(BuildContext context) {
@@ -913,15 +981,19 @@ class StreakCalendar extends StatelessWidget {
                   Builder(builder: (context) {
                     final day = DateTime(start.year, start.month, start.day + w * 7 + d);
                     final future = day.isAfter(today);
-                    return Container(
+                    final box = AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
                       margin: const EdgeInsets.all(1.5),
                       width: cell,
                       height: cell,
                       decoration: BoxDecoration(
                         color: future ? null : scale[streakLevel(stats[dateKey(day)], goal)],
                         borderRadius: BorderRadius.circular(cell * 0.22),
+                        border: picked != null && dateKey(picked!) == dateKey(day) ? Border.all(color: Kit.of(context).ink, width: 1.5) : null,
                       ),
                     );
+                    if (future || onDay == null) return box;
+                    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onDay!(day), child: box);
                   }),
               ]),
           ],
@@ -930,6 +1002,240 @@ class StreakCalendar extends StatelessWidget {
     );
   }
 }
+
+/// The calendar, with the day tapped spelt out under it.
+class _CalendarWithDay extends StatefulWidget {
+  const _CalendarWithDay({required this.stats, required this.goal});
+  final Map<String, DailyStat> stats;
+  final GoalConfig goal;
+
+  @override
+  State<_CalendarWithDay> createState() => _CalendarWithDayState();
+}
+
+class _CalendarWithDayState extends State<_CalendarWithDay> {
+  DateTime? _day;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = Kit.of(context);
+    final day = _day;
+    final stat = day == null ? null : widget.stats[dateKey(day)] ?? const DailyStat();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      StreakCalendar(
+        stats: widget.stats,
+        goal: widget.goal,
+        now: DateTime.now(),
+        picked: day,
+        onDay: (d) {
+          Haptics.select();
+          setState(() => _day = d);
+        },
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: day == null || stat == null
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: localDate('EEEE d MMM').format(day), style: TextStyle(color: kit.ink, fontWeight: FontWeight.w700)),
+                    const TextSpan(text: '  ·  '),
+                    TextSpan(text: tr('{n} min', {'n': stat.minutes.round()}), style: TextStyle(color: kit.hue(KitHue.time), fontWeight: FontWeight.w800)),
+                    TextSpan(text: '  ·  ${trn(stat.verifiedCards, '{n} card', '{n} cards')}'),
+                    if (stat.meets(widget.goal)) TextSpan(text: '  ·  ${tr('goal met')}', style: TextStyle(color: kit.hue(KitHue.growth), fontWeight: FontWeight.w700)),
+                  ]),
+                  textAlign: TextAlign.center,
+                  style: kit.caption.copyWith(fontSize: 13),
+                ),
+              ),
+      ),
+    ]);
+  }
+}
+
+/// What the last seven days' figures show day by day.
+enum _WeekMetric {
+  minutes,
+  cards,
+  words;
+
+  String get label => switch (this) {
+        _WeekMetric.minutes => tr('Minutes'),
+        _WeekMetric.cards => tr('Cards'),
+        _WeekMetric.words => tr('Words'),
+      };
+
+  KitHue get hue => switch (this) {
+        _WeekMetric.minutes => KitHue.time,
+        _WeekMetric.cards => KitHue.activity,
+        _WeekMetric.words => KitHue.pages,
+      };
+
+  double of(DailyStat d) => switch (this) {
+        _WeekMetric.minutes => d.minutes,
+        _WeekMetric.cards => d.verifiedCards.toDouble(),
+        _WeekMetric.words => d.words.toDouble(),
+      };
+
+  String format(double v) => this == _WeekMetric.words ? compactCount(v.round()) : '${v.round()}';
+}
+
+/// Seven days one by one: a bar a day for minutes, cards or words (they
+/// grow in), and the books read on them.
+class _WeekSheet extends StatefulWidget {
+  const _WeekSheet({required this.days, required this.stats, required this.today, required this.metric, required this.books});
+  final List<DateTime> days;
+  final List<DailyStat> stats;
+
+  /// Which of the days is today, if any.
+  final int? today;
+  final _WeekMetric metric;
+
+  /// Books read on these days: id → title.
+  final Map<String, String> books;
+
+  @override
+  State<_WeekSheet> createState() => _WeekSheetState();
+}
+
+class _WeekSheetState extends State<_WeekSheet> {
+  late _WeekMetric _metric = widget.metric;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = Kit.of(context);
+    final values = [for (final d in widget.stats) _metric.of(d)];
+    final top = values.fold(0.0, math.max);
+    final letter = localDate('EEEEE'), name = localDate('EEEE');
+    final colour = kit.hue(_metric.hue);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      KitSegmented<_WeekMetric>(
+        values: _WeekMetric.values,
+        selected: _metric,
+        label: (m) => m.label,
+        onChanged: (m) {
+          Haptics.select();
+          setState(() => _metric = m);
+        },
+      ),
+      const SizedBox(height: 18),
+      SizedBox(
+        height: 170,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Semantics(
+                label: '${name.format(widget.days[i])}: ${_metric.format(values[i])} ${_metric.label}',
+                excludeSemantics: true,
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Text(values[i] > 0 ? _metric.format(values[i]) : '', style: kit.caption.copyWith(fontSize: 11.5, color: kit.ink)),
+                  const SizedBox(height: 4),
+                  // Each bar grows in, a little after the one before.
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey((_metric, i)),
+                    tween: Tween(begin: 0, end: top <= 0 ? 0 : values[i] / top),
+                    duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 420 + 50 * i),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, f, _) => Container(
+                      width: 22,
+                      height: math.max(4.0, 120 * f),
+                      decoration: BoxDecoration(
+                        color: values[i] > 0 ? colour : kit.field,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(letter.format(widget.days[i]),
+                      style: kit.caption.copyWith(fontSize: 12, fontWeight: i == widget.today ? FontWeight.w800 : null, color: i == widget.today ? kit.ink : null)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+      if (widget.books.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        Text(tr('Books read'), style: kit.label),
+        const SizedBox(height: 4),
+        for (final e in widget.books.entries)
+          KitRow(
+            emoji: '📖',
+            title: e.value,
+            onTap: () {
+              Navigator.of(context).pop();
+              context.go('/read/${e.key}');
+            },
+          ),
+      ],
+      const SizedBox(height: 8),
+    ]);
+  }
+}
+
+/// A figure, larger, with what it counts.
+Future<void> _explain(BuildContext context, String value, String label, String how, KitHue hue) => showKitSheet<void>(
+      context,
+      builder: (context) {
+        final kit = Kit.of(context);
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(value, style: kit.title.copyWith(fontSize: 34, color: hue == KitHue.neutral ? null : kit.hue(hue))),
+          Text(label, style: kit.strong),
+          const SizedBox(height: 12),
+          Text(how, style: kit.body.copyWith(height: 1.45)),
+          const SizedBox(height: 12),
+        ]);
+      },
+    );
+
+/// A trophy: what it is, how it's earned, how close you are.
+Future<void> _showTrophy(BuildContext context, Trophy t) => showKitSheet<void>(
+      context,
+      builder: (context) {
+        final kit = Kit.of(context);
+        final share = t.target <= 0 ? 1.0 : (t.value / t.target).clamp(0.0, 1.0);
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.6, end: 1),
+            duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 520),
+            curve: Curves.elasticOut,
+            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            child: Container(
+              width: 92,
+              height: 92,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: t.earned ? kit.growthSoft : kit.field, shape: BoxShape.circle),
+              child: Text(t.emoji, style: const TextStyle(fontSize: 44)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(t.title, textAlign: TextAlign.center, style: kit.title.copyWith(fontSize: 20)),
+          const SizedBox(height: 4),
+          Text(t.earned ? tr('Earned') : tr('Next to earn'),
+              style: kit.caption.copyWith(color: t.earned ? kit.hue(KitHue.growth) : null, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Text(t.how, textAlign: TextAlign.center, style: kit.body),
+          if (!t.earned && t.target > 0) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: share),
+                duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 8, color: kit.hue(KitHue.growth), backgroundColor: kit.field),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(tr('{value} of {target}', {'value': t.value, 'target': t.target}), style: kit.caption),
+          ],
+          const SizedBox(height: 12),
+        ]);
+      },
+    );
 
 // ---------------------------------------------------------------- editing
 

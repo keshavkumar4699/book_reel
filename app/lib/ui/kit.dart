@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import '../data/settings.dart';
 import 'backdrops.dart';
 import 'haptics.dart';
+import 'motion.dart';
 import 'theme.dart';
 import 'vibes.dart';
 import '../l10n/l10n.dart';
@@ -455,7 +456,13 @@ class KitPage extends StatelessWidget {
       if (slivers != null)
         SliverPadding(padding: pad, sliver: SliverMainAxisGroup(slivers: slivers!))
       else
-        SliverPadding(padding: pad, sliver: SliverList(delegate: SliverChildListDelegate(children))),
+        // Each part comes in a moment after the one above (once).
+        SliverPadding(
+          padding: pad,
+          sliver: SliverList(delegate: SliverChildListDelegate([
+            for (final (i, c) in children.indexed) KitEntrance(key: c.key is LocalKey ? ValueKey(c.key) : null, index: i, child: c),
+          ])),
+        ),
     ]);
     if (onRefresh != null) {
       content = RefreshIndicator(onRefresh: onRefresh!, color: kit.ink, backgroundColor: kit.sheet, child: content);
@@ -1473,14 +1480,32 @@ class KitNavBar extends StatelessWidget {
                 excludeSemantics: true,
                 pressedScale: 0.9,
                 // Icons only (the label is for screen readers): the selected
-                // one filled in ink, the others outlined in grey.
-                child: Center(
-                  child: KitBadge(
+                // one filled in ink, the others outlined in grey; the new one
+                // pops a little as it fills, and a short line grows under it.
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  KitBadge(
                     count: items[i].badge,
-                    child: Icon(i == index ? items[i].activeIcon : items[i].icon,
-                        size: 30, color: i == index ? kit.ink : kit.inkSoft),
+                    child: AnimatedScale(
+                      scale: i == index ? 1.08 : 1,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (child, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: 0.8, end: 1.0).animate(a), child: child)),
+                        child: Icon(i == index ? items[i].activeIcon : items[i].icon,
+                            key: ValueKey(i == index), size: 30, color: i == index ? kit.ink : kit.inkSoft),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    width: i == index ? 16 : 0,
+                    height: 3,
+                    decoration: BoxDecoration(color: kit.ink, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ]),
               ),
             ),
         ]),

@@ -7,6 +7,7 @@ import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
 import 'people_screen.dart';
 import '../journal/feed.dart' show journalFeedProvider;
+import '../share/progress_shares.dart' show compactCount;
 import 'profile_header.dart';
 import 'safety.dart';
 import '../../l10n/l10n.dart';
@@ -89,6 +90,7 @@ class _ReaderProfileScreenState extends ConsumerState<ReaderProfileScreen> {
     final best = (streak['best'] as num?)?.toInt() ?? 0;
     // Counts move with a follow made here, before the server is asked again.
     final followers = ((p['followers'] as num?)?.toInt() ?? 0) + (following == (p['you_follow'] == true) ? 0 : (following ? 1 : -1));
+    final following0 = (p['following'] as num?)?.toInt() ?? 0;
     void lists(PeopleTab tab) =>
         context.push(Uri(path: '/people/${Uri.encodeComponent(id)}', queryParameters: {'tab': tab.name, 'name': name}).toString());
     return [
@@ -96,10 +98,11 @@ class _ReaderProfileScreenState extends ConsumerState<ReaderProfileScreen> {
         avatar: PersonAvatar(name: name, emoji: (p['avatar'] as String?) ?? '', size: 88),
         name: name,
         pronouns: (p['pronouns'] as String?) ?? '',
-        followers: followers,
-        following: (p['following'] as num?)?.toInt() ?? 0,
-        onFollowers: () => lists(PeopleTab.followers),
-        onFollowing: () => lists(PeopleTab.following),
+        stats: [
+          (value: compactCount(followers), label: trn(followers, 'follower', 'followers'), onTap: () => lists(PeopleTab.followers)),
+          (value: compactCount(following0), label: tr('following'), onTap: () => lists(PeopleTab.following)),
+          (value: '$current', label: tr('day streak'), onTap: null),
+        ],
         bio: (p['bio'] as String?) ?? '',
         reading: p['reading'] as String?,
         genres: ((p['genres'] as List?) ?? const []).cast<String>(),

@@ -231,7 +231,7 @@ Reading (card length, AI hook titles on/off, key-point highlight style, hard-wor
 | EPUB parsing | Unzip + parse OPF/NCX/nav + XHTML → own block model | Evaluate `epubx`; own parser likely needed for fine control |
 | PDF text | PDFium-based (e.g. `pdfrx`) | Text extraction plus layout heuristics: header/footer removal, de-hyphenation, column order |
 | Sentence splitting | Rule-based splitter (abbreviations list, quotes, ellipses) on device | Gives stable sentence IDs |
-| On-device LLM | Qwen3 0.6B (345 MB, default) or Gemma 4 E2B (2.0 GB) via LiteRT-LM (`flutter_edge_ai` + `flutter_edge_ai_litertlm`, formerly `flutter_gemma`) | Optional download from Settings; Android 11+, 64-bit ARM, ≥ 4 GB RAM (8 GB for Gemma 4). Apache-2.0, ungated, SHA-256-pinned. Adds the LiteRT-LM native library to the arm64 APK |
+| On-device LLM | Qwen3 0.6B (345 MB, default) or Gemma 4 E2B (2.6 GB, the build that runs on the graphics chip or the processor) via LiteRT-LM (`flutter_edge_ai` + `flutter_edge_ai_litertlm`, formerly `flutter_gemma`) | Optional download from Settings; Android 11+, 64-bit ARM, ≥ 4 GB RAM (8 GB for Gemma 4). Apache-2.0, ungated, SHA-256-pinned. Adds the LiteRT-LM native library to the arm64 APK |
 | TTS | Server `/v1/tts` (Kokoro-82M via an OpenAI-compatible speech API) + `just_audio`; `flutter_tts` fallback | On-device neural voices were rejected for now: Kokoro runs slower than real time on mid-range phones and its espeak-ng phonemiser is GPL; Supertonic is OpenRAIL-restricted |
 | Share | `share_plus` + Instagram Stories intent via a small platform channel | Images rendered with `RepaintBoundary.toImage` at 1080×1920 |
 | Deep links | Android App Links (own domain) | Do not use Firebase Dynamic Links (shut down 2025) |

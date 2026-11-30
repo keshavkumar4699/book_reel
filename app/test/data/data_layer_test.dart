@@ -97,6 +97,29 @@ void main() {
     expect(today.skimmedCards, 1);
   });
 
+  test('habit: a card counts once, however often it is seen again, after a restart too', () async {
+    final habit = container.read(habitProvider.notifier);
+    habit.clock = () => DateTime(2026, 11, 30, 9);
+    expect(habit.recordCard(words: 120, dwellMs: 2000, bookId: 'bk', cardRef: 'bk:c1.b0.s0').verified, isFalse, reason: 'skimmed');
+    expect(habit.recordCard(words: 120, dwellMs: 30000, bookId: 'bk', cardRef: 'bk:c1.b0.s0').verified, isTrue,
+        reason: 'skimmed before, read now: it counts');
+    final again = habit.recordCard(words: 120, dwellMs: 30000, bookId: 'bk', cardRef: 'bk:c1.b0.s0');
+    expect(again.verified, isFalse);
+    expect(again.again, isTrue);
+    expect(container.read(habitProvider).today(DateTime(2026, 11, 30)).verifiedCards, 1);
+    expect(container.read(habitProvider).today(DateTime(2026, 11, 30)).words, 120, reason: 'its words once too');
+    // Kept across a restart.
+    final c2 = ProviderContainer(overrides: [storeProvider.overrideWithValue(store)]);
+    addTearDown(c2.dispose);
+    expect(c2.read(habitProvider.notifier).recordCard(words: 120, dwellMs: 30000, cardRef: 'bk:c1.b0.s0').again, isTrue);
+    // Only the most recent are remembered.
+    for (var i = 0; i < HabitState.countedKept; i++) {
+      habit.recordCard(words: 20, dwellMs: 30000, cardRef: 'bk:c2.b$i.s0');
+    }
+    expect(container.read(habitProvider).counted, hasLength(HabitState.countedKept));
+    expect(habit.recordCard(words: 120, dwellMs: 30000, cardRef: 'bk:c1.b0.s0').verified, isTrue, reason: 'long ago: it counts again');
+  });
+
   test('habit: without a server nothing is queued for upload, and an old queue is dropped', () async {
     // An earlier version queued every card, even with nowhere to send it.
     await store.saveDoc('outbox', {

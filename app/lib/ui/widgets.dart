@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/models/book.dart';
 import 'haptics.dart';
 import 'kit.dart';
+import 'motion.dart';
 import 'theme.dart';
 import '../l10n/l10n.dart';
 
@@ -28,8 +29,15 @@ class GoalRing extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: CustomPaint(
-          painter: _RingPainter(progress: progress, track: met ? kit.growthSoft : kit.activitySoft, color: met ? kit.growth : kit.activity),
+        // The ring sweeps to where today is, from where it was (from empty as it shows).
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: progress),
+          duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 900),
+          curve: Curves.easeOutCubic,
+          builder: (context, swept, child) => CustomPaint(
+            painter: _RingPainter(progress: swept, track: met ? kit.growthSoft : kit.activitySoft, color: met ? kit.growth : kit.activity),
+            child: child,
+          ),
           // Large text shrinks to fit inside the ring rather than spill out.
           child: Padding(
             padding: EdgeInsets.all(size * 0.16),
@@ -37,8 +45,8 @@ class GoalRing extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (met) Icon(Icons.check_rounded, size: size * 0.16, color: kit.growth),
-                  Text(label, style: kit.title.copyWith(fontSize: size * 0.17)),
+                  if (met) KitPulse(child: Icon(Icons.check_rounded, size: size * 0.16, color: kit.growth)),
+                  KitCountUp(label, style: kit.title.copyWith(fontSize: size * 0.17)),
                   if (sublabel != null) Text(sublabel!, style: kit.caption.copyWith(fontSize: 12.5)),
                 ]),
               ),
@@ -88,7 +96,8 @@ class StreakBadge extends StatelessWidget {
     return Semantics(
       label: tr('{count} streak', {'count': count}),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.local_fire_department_rounded, color: days > 0 ? ember : kit.inkSoft, size: 26),
+        // A lit flame takes a breath as it shows, and as the streak grows.
+        KitPulse(trigger: days, onShow: days > 0, child: Icon(Icons.local_fire_department_rounded, color: days > 0 ? ember : kit.inkSoft, size: 26)),
         const SizedBox(width: 4),
         Text(count, style: kit.heading),
       ]),
@@ -122,7 +131,14 @@ class BookCover extends StatelessWidget {
     if (path != null && fileExists(path)) {
       // Decoded at the size it is shown, not the cover's full resolution.
       child = Image.file(File(path),
-          width: width, height: height, fit: BoxFit.cover, cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round());
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+          // A cover decoded a moment later fades in rather than popping.
+          frameBuilder: (context, image, frame, sync) => sync
+              ? image
+              : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 280), curve: Curves.easeOut, child: image));
     } else {
       final color = _palette[book.title.hashCode.abs() % _palette.length];
       // Drawn like cover art, at a fixed size: the phone's text size doesn't

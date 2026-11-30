@@ -215,8 +215,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   Timer? _warmTimer;
 
   /// Dwell on the earlier reels of a split card (the card is credited once,
-  /// on its last reel). By reel, which survives the feed being rebuilt.
+  /// on its last reel), and on a reel only looked at (see [_movedThisVisit]).
+  /// By reel, which survives the feed being rebuilt.
   final Map<FeedItem, int> _partDwell = {};
+
+  /// A reel has been swiped to since the reader came into sight. Until then
+  /// this is a look (at the reel the book reopened on, as a rule): leaving
+  /// counts nothing, and the time on the reel waits until it's read on from.
+  bool _movedThisVisit = false;
   bool _voiceChecked = false;
 
   /// A highlight is being adjusted with its handles.
@@ -275,6 +281,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
       _recordCurrent(deferred: true);
     } else {
       _shownAt = ReaderScreen.clock();
+      _movedThisVisit = false;
       unawaited(_music.release());
     }
   }
@@ -581,8 +588,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   /// Ends the time on the reel on screen. A card shown as several reels
   /// (text · spotlight · text) counts once, when its last reel is left, for
   /// the reels read in this session; its credit is queued until the page
-  /// rests (see [_settled]).
-  void _leave() {
+  /// rests (see [_settled]). With [counts] false (leaving after only a look)
+  /// the reel's time is kept for when it's read on from.
+  void _leave({bool counts = true}) {
     if (_feed.isEmpty || _page >= _feed.length) return;
     final item = _feed[_page];
     final now = ReaderScreen.clock();
@@ -590,11 +598,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
     _shownAt = now;
     if (item.kind != CardKind.text || item.card == null) return;
     final card = item.card!;
-    if (!item.lastPart) {
-      _partDwell[item] = (_partDwell[item] ?? 0) + dwell;
+    // Its time so far, with any from looks before.
+    final here = dwell + (_partDwell.remove(item) ?? 0);
+    if (!item.lastPart || !counts) {
+      _partDwell[item] = here;
       return;
     }
-    var total = dwell;
+    var total = here;
     var words = _wordsOf(item);
     for (var i = _page - 1; i >= 0 && identical(_feed[i].card, card); i--) {
       final earlier = _partDwell.remove(_feed[i]);
@@ -665,10 +675,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   }
 
   /// Leaving the reader or the app, or switching tabs: the reel on screen
-  /// counts now, with anything still queued. [deferred] when providers can't
-  /// be changed yet (while the reader is torn down).
+  /// counts now, with anything still queued, if reels were read in this
+  /// visit (a look at the reel the book opened on counts nothing). [deferred]
+  /// when providers can't be changed yet (while the reader is torn down).
   void _recordCurrent({bool deferred = false}) {
-    _leave();
+    _leave(counts: _movedThisVisit);
     if (deferred) {
       if (_credits.isNotEmpty) scheduleMicrotask(_creditQueued);
     } else {
@@ -680,6 +691,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> with WidgetsBinding
   /// here (the new reel starts its reveal); the rest waits for [_settled].
   void _onPageChanged(int index) {
     _leave();
+    _movedThisVisit = true;
     _page = index;
     _shownAt = ReaderScreen.clock();
     // A tick under the thumb; none when the reel turned on its own.

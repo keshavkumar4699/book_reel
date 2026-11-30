@@ -114,12 +114,14 @@ void main() {
     expect(find.text('History'), findsOneWidget);
     expect(find.text('Follows you'), findsOneWidget);
     expect(find.text('12-day streak'), findsOneWidget);
-    expect(find.text('0 followers'), findsOneWidget);
+    // Under the name, Strava-style: followers, following, the streak.
+    expect(find.bySemanticsLabel('0 followers'), findsOneWidget);
+    expect(find.bySemanticsLabel('12 day streak'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(KitButton, 'Follow'));
     await tester.pumpAndSettle();
     expect(server.following, {'device:ravi'});
-    expect(find.text('1 follower'), findsOneWidget);
+    expect(find.bySemanticsLabel('1 follower'), findsOneWidget);
     expect(find.widgetWithText(KitButton, 'Following'), findsOneWidget);
   });
 

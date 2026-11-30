@@ -12,6 +12,7 @@ import 'package:book_reel/features/settings/settings_screen.dart';
 import 'package:book_reel/services/on_device_ai.dart';
 import 'package:book_reel/ui/kit.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -78,6 +79,41 @@ void main() {
     c.read(settingsProvider.notifier).update((s) => s.copyWith(tier: Tier.plus));
     await tester.pumpAndSettle();
     expect(find.text('On-device AI'), findsNothing);
+  });
+
+  testWidgets('a model that won’t load: the whole error, to copy and send', (tester) async {
+    tester.view.physicalSize = const Size(1236, 2745);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    runtime.failOpen = true;
+    final router = GoRouter(initialLocation: '/settings', routes: [
+      GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
+    ]);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: c,
+      child: MaterialApp.router(theme: buildAppTheme(Kit.appLight), routerConfig: router),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('On-device AI'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download · 345 MB'));
+    await tester.pumpAndSettle();
+    // The first try loads it: the phone refuses.
+    await tester.tap(find.text('Try it'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('GPU said no'), findsOneWidget);
+    await tester.tap(find.text('Copy the error'));
+    await tester.pumpAndSettle();
+    expect(copied.single, contains('GPU said no'));
+    expect(find.text('Copied'), findsOneWidget);
+    // The toast and the model's idle timer run out.
+    await tester.pump(OnDeviceAiController.idleClose + const Duration(seconds: 3));
   });
 
   testWidgets('word sheet: the on-device model explains a word in its sentence, and the word list keeps it', (tester) async {
