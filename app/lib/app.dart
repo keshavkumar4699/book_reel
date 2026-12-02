@@ -11,6 +11,7 @@ import 'data/sync_service.dart';
 import 'data/usage.dart';
 import 'services/billing.dart';
 import 'services/books_folder.dart';
+import 'features/dewey/meet_dewey_screen.dart';
 import 'features/friends/friends_screen.dart';
 import 'features/settings/legal_screen.dart';
 import 'features/social/people_screen.dart';
@@ -134,6 +135,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/review', parentNavigatorKey: _rootKey, builder: (c, s) => const WordReviewScreen()),
       GoRoute(path: '/licenses', parentNavigatorKey: _rootKey, builder: (c, s) => const LicensesScreen()),
+      GoRoute(path: '/dewey', parentNavigatorKey: _rootKey, builder: (c, s) => const MeetDeweyScreen()),
       GoRoute(
         path: '/legal/:doc',
         parentNavigatorKey: _rootKey,

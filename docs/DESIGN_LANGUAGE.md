@@ -2,6 +2,8 @@
 
 _2 Dec 2026. **Every new screen reads this file first.**_
 
+**Status:** phase 1 is done (Dewey, the app icon and splash, and the foundations: `lib/ui/dewey/`, `lib/ui/library_palette.dart`, `lib/ui/chunky.dart`, `lib/ui/library_icons.dart`). Phase 2 starts once the owner approves Dewey's renders.
+
 This follows the method from "the five design genres" video:
 1. take the rules of the winner in our genre (Duolingo, in the Character genre);
 2. find what to change;
@@ -83,8 +85,9 @@ Duolingo builds its characters from simple geometric blocks (Duo starts as a cir
   - Warm brown outlines that vary slightly in width, never black.
   - A faint paper grain.
   - Rim light from the lamp.
-- **Two levels of detail:**
+- **Two levels of detail, and a glyph:**
   - **Mark:** face only (disc, glasses, eyes, tufts, scarf hint) for the app icon, tab bar, streak badge, notifications and the small widget.
+  - **Glyph:** one colour, for the notification icon and themed app icons: glasses as rings, the beak punched out, the facial disc as a line, and the tufts angled out (upright tufts read as a cat's ears).
   - **Full:** painted body and props for the home screen, celebrations and big moments.
 - **Moods are poses.** Each mood is a set of values for eyes, tufts, brows, beak, glasses, wings, tilt and props, and he blends smoothly between them. This is our version of Duolingo's state-machine-driven characters.
 - **Idle life** (short, then still; nothing with reduced motion):
@@ -146,11 +149,12 @@ Duolingo names its colours (after animals), keeps neutrals for text and borders,
 
 ### 3.2 Type
 Duolingo pairs a display face drawn from its mascot (Feather Bold) with a rounded interface face (DIN Next Rounded). Ours:
-- **Display: Fraunces** (open-source, SIL OFL; to add to `assets/fonts`). It's a soft old-style serif with chunky heavy weights, so it reads bookish where Duolingo reads sporty. Weight 800–900 with soft corners, for:
+- **Display: Fraunces** (open-source, SIL OFL; in `assets/fonts`). It's a soft old-style serif with chunky heavy weights, so it reads bookish where Duolingo reads sporty. Weight 800–900 with soft corners (`displayStyle()` in `lib/ui/chunky.dart`), for:
   - big numbers (streak, cards, stats);
   - celebration titles;
   - screen titles.
 - **Interface: Nunito** (already bundled). Body 400–600; labels and buttons 800.
+- **Scripts:** the bundled Fraunces is its Latin subset (from Fontsource's package). Other scripts (Hindi, Bengali, Arabic, Russian, Chinese) fall back to the phone's fonts, as the rest of the app does.
 - **Buttons:** upper case, 800, letter-spacing 0.8 (Duolingo's convention, which reads as tactile).
 - **Everything else:** sentence case. Reading fonts stay as they are: the book's text is content, not interface.
 
@@ -393,7 +397,7 @@ A change that raises time in the app but lowers this has failed (as in `docs/UX_
 - [ ] Empty and failure states are designed, with a next step.
 
 ## 8. Build order
-1. **Foundations and Dewey:**
+1. **Foundations and Dewey (done):**
    - palette tokens;
    - Fraunces;
    - chunky components;

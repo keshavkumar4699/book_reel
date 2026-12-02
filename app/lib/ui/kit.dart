@@ -15,6 +15,9 @@ import 'package:flutter/services.dart';
 
 import '../data/settings.dart';
 import 'backdrops.dart';
+import 'chunky.dart' show displayStyle;
+import 'dewey/dewey_pose.dart';
+import 'dewey/dewey_view.dart';
 import 'haptics.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -1552,23 +1555,26 @@ class KitNavBar extends StatelessWidget {
 
 // ---------------------------------------------------------------- icons
 
-/// The Cloro logo (the dotted C on the gradient), with the name beside it
+/// The Cloro logo (Dewey's face), with the name beside it
 /// when [wordmark] is on.
 class CloroLogo extends StatelessWidget {
-  const CloroLogo({super.key, this.size = 36, this.wordmark = false});
+  const CloroLogo({super.key, this.size = 36, this.wordmark = false, this.mood = DeweyMood.pleased});
 
   final double size;
   final bool wordmark;
 
+  /// Dewey's face in the mark (docs/DESIGN_LANGUAGE.md §2).
+  final DeweyMood mood;
+
   @override
   Widget build(BuildContext context) {
     final kit = Kit.of(context);
-    final mark = Image.asset('assets/images/logo_512.png', width: size, height: size, semanticLabel: wordmark ? null : 'Cloro');
+    final mark = DeweyMark(mood: mood, size: size, semanticLabel: 'Cloro', excludeSemantics: wordmark);
     if (!wordmark) return mark;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       mark,
       SizedBox(width: size * 0.3),
-      Text('Cloro', style: kit.display.copyWith(fontSize: size * 0.72, letterSpacing: -0.5)),
+      Text('Cloro', style: displayStyle(size * 0.72, color: kit.ink).copyWith(letterSpacing: -0.3)),
     ]);
   }
 }

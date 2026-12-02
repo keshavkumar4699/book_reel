@@ -26,6 +26,7 @@ import '../../services/music.dart';
 import '../library/books_folder_sheet.dart';
 import '../reader/add_pictures.dart';
 import '../../ui/backdrops.dart';
+import '../../ui/dewey.dart';
 import '../../l10n/l10n.dart';
 import '../../ui/haptics.dart';
 import '../../ui/kit.dart';
@@ -246,6 +247,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
         ]),
         KitGroup(label: tr('About'), divided: true, children: [
+          KitRow(
+            leading: const DeweyMark(size: 30, excludeSemantics: true),
+            title: tr('Meet Dewey'),
+            subtitle: tr('Cloro’s librarian, and every face he makes'),
+            onTap: () => context.push('/dewey'),
+          ),
           KitRow(
             icon: Icons.mail_outline_rounded,
             hue: KitHue.people,

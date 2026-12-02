@@ -24,6 +24,7 @@ const bundledFonts = <String, String>{
   'Outfit': 'Outfit',
   'Nunito': 'Nunito',
   'Fredoka': 'Fredoka',
+  'Fraunces': 'Fraunces',
   'Merriweather': 'Merriweather',
   'SourceSerif4': 'Source Serif 4',
   'EBGaramond': 'EB Garamond',

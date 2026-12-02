@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Companion to** | [`DESIGN.md`](./DESIGN.md) |
-| **Status** | Draft v1.0 (Revision 21) |
+| **Status** | Draft v1.0 (Revision 22) |
 | **Date** | 2026-11-30 |
 | **Lenses** | Behavioural psychology · Interaction & visual design · Flutter engineering |
 
@@ -190,6 +190,29 @@
 > - **A system you can see (phase 2).** A reel swiped too fast says "Too quick to count: take your time ✨" (once a day). The reel note says how the chapter was cut: "Cut on your phone · Claude's cut comes when you're online", or that this month's AI books are used, and when they renew. Settings → Plan shows what's left of the month's AI books and of today's natural voice; once the natural voice is used up, the phone's voice reads on and says so. A freeze that saves a streak is named at the goal ("A freeze kept your 12-day streak"). A book says what it's doing as it opens ("Cutting it into cards…", only the first time). Settings says when your reading last reached Cloro ("Synced 5 min ago", or how many days are waiting). Saved, liked and highlighted toasts have View.
 > - **Failures as moments (phase 3).** A broken streak: "A fresh start: today's goal begins a new streak. Your best stays 23 days 🏅"; with Lite, a broken streak can be repaired once a month. A book that won't open says what happened, with Try again, Back to Library, Remove it and Send it to us. An import that fails says why (copy-protected, a scanned PDF, not a book, damaged) and where to find free DRM-free books. The books folder lists the files it couldn't open, each with its reason. Payments: pending ("Some payments take a few minutes. Keep reading…"); declined ("Nothing was charged", with Check payment method, Try again and Contact us); a restore that finds nothing; a plan that ended, with Renew; and a welcome for a plan bought anywhere. Offline, the Journal says "You're offline: perfect for reading 📖". "Doesn't count as finished yet" offers Read what you skipped. Gemma that won't load offers the smaller model and Report this; a voice that fails says which, with Use the phone's voice.
 > - **Polish, and breaking it on purpose (phase 4).** Empty sections offer a next step (Open Library, Keep reading, Find people). Settings and Cloro Lite say plans one way, with one plan row ("Lite · $3.99 a month", "Free for 7 days, then $3.99 a month"). Onboarding has a way back and "1 of 2"; if the first book can't be prepared, it says so, with Try again and Go to Library. The audit's break-it list is now tests, and it found two problems. One failed save (a full phone) could make the next one skip; saves now carry on, and the latest copy lands once there's room. And a full phone mid-download said to try again on Wi-Fi; the voice and Gemma downloads now say how much space to free.
+
+> **Revision 22 (Dewey arrives: phase 1 of `docs/DESIGN_LANGUAGE.md`).** The owner chose a strict librarian owl as Cloro's central character, a Duolingo-like system around him, and a Ghibli-inspired look drawn in code.
+> - **Dewey, drawn in code.** A tawny owl with a cream face, round brass glasses and a red-orange scarf. He's built from simple shapes, with:
+>   - two-tone cel shading;
+>   - warm outlines, heavier on the shadow side;
+>   - a rim of lamp light;
+>   - a faint paper grain.
+> - **Twelve moods.** Proud, pleased, motivated, expectant, worried, stern, angry, heartbroken, sleepy, dusty, celebrating and wise. Each is a pose he blends into, some with a prop: a pocket watch, a hugged book, steam, a tear, a nightcap, a cobweb, falling paper.
+> - **Alive, then still.** When he appears or changes mood he blinks twice and catches the light (hopping when he celebrates), then holds still. With reduced motion he's still from the start, and screen readers hear his mood ("Dewey looks worried").
+> - **His face is the brand.**
+>   - **App icon:** his face under the lamp's glow on parchment.
+>   - **One-colour glyph:** glasses as rings and a beak notch, for Android's themed icons and the notification icon.
+>   - **Splash:** parchment, or midnight in dark mode.
+>   - **Logo:** his face, in the app, on share cards and on the premium screen. The wordmark is set in Fraunces.
+>
+>   All of it is rendered from the painter (`test/marketing/icon_render_test.dart`).
+> - **Foundations for the screens to come.**
+>   - **The library palette:** parchment, ink, tawny, lamp, scarf, moss, dusk and berry, light and dark, with every text pairing at least 4.5:1.
+>   - **Fraunces** as the display face (soft, at its optical size).
+>   - **Chunky parts:** buttons that sink onto their lip, cards, fat progress bars, counter pills, speech bubbles, stat tiles and chips. Screen readers can activate every one of them.
+>   - **Dewey's streak badge:** his face in a ring that fills to today's goal, with the streak beneath.
+>   - **Nine drawn icons:** an arched door, an open book, a shelf, a trophy, a library card, a sealed letter, a bookmark, an ink drop and a keepsake box.
+> - **Meet Dewey** (Settings → About): every mood, his line for each, and a tap on him for the next.
 
 ## 0. The answer in one paragraph
 

@@ -123,6 +123,7 @@ flutter:
     - assets/fonts/OFL-Outfit.txt
     - assets/fonts/OFL-Nunito.txt
     - assets/fonts/OFL-Fredoka.txt
+    - assets/fonts/OFL-Fraunces.txt
     - assets/fonts/OFL-Merriweather.txt
     - assets/fonts/OFL-SourceSerif4.txt
     - assets/fonts/OFL-EBGaramond.txt
@@ -185,6 +186,12 @@ flutter:
     - family: Fredoka
       fonts:
         - asset: assets/fonts/Fredoka.ttf
+    # Cloro's display face (docs/DESIGN_LANGUAGE.md §3.2): big numbers and
+    # titles. The variable font's Latin subset (weight, optical size, soft),
+    # converted unmodified from Fontsource's WOFF2.
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces.ttf
     # More reading fonts (Settings → Text & theme). Unmodified, except Source
     # Serif 4, EB Garamond and Inter: their regular and bold weights are
     # instanced from the variable fonts (no Reserved Font Names) to keep the
