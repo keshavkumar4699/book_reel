@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch screen before Android 12: Dewey on midnight. -->
+<!-- Launch screen before Android 12: Dewey on deep sea. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#FF1D2230" />
+            <solid android:color="#FF0D2127" />
         </shape>
     </item>
     <item>

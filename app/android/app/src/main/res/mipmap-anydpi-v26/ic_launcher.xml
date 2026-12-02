@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cloro's icon (Android 8+): Dewey's face under the lamp's glow on
-     parchment; the monochrome layer (his glyph) is used for Android 13
+<!-- Cloro's icon (Android 8+): Dewey's face under a soft glow on
+     deep sea; the monochrome layer (his glyph) is used for Android 13
      themed icons. Rendered by test/marketing/icon_render_test.dart. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />

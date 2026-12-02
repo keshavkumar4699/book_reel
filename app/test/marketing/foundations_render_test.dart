@@ -35,9 +35,9 @@ Widget _gallery(bool dark) {
           const Spacer(),
           const DeweyBadge(mood: DeweyMood.proud, streak: 12, goal: 1, size: 44),
           const SizedBox(width: 10),
-          CounterPill(leading: const LibraryIcon(LibraryGlyph.bookmark, size: 22, fill: LibraryPalette.dusk), value: '2'),
+          CounterPill(leading: const LibraryIcon(LibraryGlyph.bookmark, size: 22, fill: LibraryPalette.lagoon), value: '2'),
           const SizedBox(width: 8),
-          CounterPill(leading: const LibraryIcon(LibraryGlyph.ink, size: 22, fill: LibraryPalette.dusk), value: '340'),
+          CounterPill(leading: const LibraryIcon(LibraryGlyph.ink, size: 22, fill: LibraryPalette.lagoon), value: '340'),
         ]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -67,9 +67,9 @@ Widget _gallery(bool dark) {
         const Row(children: [
           Expanded(child: StatTile(label: 'Cards', value: '24')),
           SizedBox(width: 10),
-          Expanded(child: StatTile(label: 'Minutes', value: '11', colour: LibraryPalette.dusk)),
+          Expanded(child: StatTile(label: 'Minutes', value: '11', colour: LibraryPalette.lagoon)),
           SizedBox(width: 10),
-          Expanded(child: StatTile(label: 'Focus', value: '96%', colour: LibraryPalette.moss)),
+          Expanded(child: StatTile(label: 'Focus', value: '96%', colour: LibraryPalette.fern)),
         ]),
         heading('Streak badges'),
         const Row(children: [
@@ -112,7 +112,7 @@ Widget _gallery(bool dark) {
         ]),
         const SizedBox(height: 12),
         Wrap(spacing: 14, runSpacing: 12, children: [
-          for (final g in LibraryGlyph.values) LibraryIcon(g, size: 36, fill: LibraryPalette.tawny, outline: pal.text),
+          for (final g in LibraryGlyph.values) LibraryIcon(g, size: 36, fill: LibraryPalette.turquoise, outline: pal.text),
         ]),
       ]),
     );

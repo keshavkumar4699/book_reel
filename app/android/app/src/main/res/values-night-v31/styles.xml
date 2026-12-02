@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ splash screen: Dewey's icon on midnight. -->
+    <!-- Android 12+ splash screen: Dewey's icon on deep sea. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowSplashScreenBackground">#FF1D2230</item>
+        <item name="android:windowSplashScreenBackground">#FF0D2127</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

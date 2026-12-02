@@ -24,7 +24,7 @@ void main() {
         }
       }
     }
-    for (final fill in [LibraryPalette.scarf, LibraryPalette.tawny, LibraryPalette.moss, LibraryPalette.dusk, LibraryPalette.berry, LibraryPalette.lamp]) {
+    for (final fill in [LibraryPalette.coral, LibraryPalette.turquoise, LibraryPalette.turquoiseDeep, LibraryPalette.fern, LibraryPalette.lagoon, LibraryPalette.berry, LibraryPalette.lamp]) {
       expect(contrast(LibraryPalette.onFill(fill), fill), greaterThanOrEqualTo(4.5), reason: 'text on $fill');
       expect(LibraryPalette.lipFor(fill).computeLuminance(), lessThan(fill.computeLuminance()), reason: 'its lip is darker');
     }
@@ -77,7 +77,7 @@ void main() {
             const Row(children: [
               Expanded(child: StatTile(label: 'Cards', value: '24')),
               SizedBox(width: 8),
-              Expanded(child: StatTile(label: 'Focus', value: '96%', colour: LibraryPalette.moss)),
+              Expanded(child: StatTile(label: 'Focus', value: '96%', colour: LibraryPalette.fern)),
             ]),
             const SizedBox(height: 8),
             const SpeechBubble(text: 'Your 12-day streak needs 6 cards. Tonight.'),
@@ -125,7 +125,7 @@ void main() {
     for (final g in LibraryGlyph.values) {
       for (final s in [16.0, 24.0, 48.0, 96.0]) {
         final rec = ui.PictureRecorder();
-        LibraryIconPainter(g, fill: LibraryPalette.tawny, shade: LibraryPalette.tawnyLip, outline: LibraryPalette.ink).paint(Canvas(rec), Size.square(s));
+        LibraryIconPainter(g, fill: LibraryPalette.turquoise, shade: LibraryPalette.turquoiseLip, outline: LibraryPalette.abyss).paint(Canvas(rec), Size.square(s));
         rec.endRecording().dispose();
       }
     }

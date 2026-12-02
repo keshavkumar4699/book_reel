@@ -43,10 +43,10 @@ TextStyle uiStyle(double size, {Color? color, FontWeight weight = FontWeight.w60
 
 /// What a chunky button does, by its colour.
 enum ChunkyKind {
-  /// Scarf: the one main action on a screen.
+  /// Coral: the one main action on a screen.
   primary,
 
-  /// Vellum with a border: everything else.
+  /// The card colour with a border: everything else.
   secondary,
 
   /// Lamp: claiming a reward.
@@ -94,9 +94,9 @@ class _ChunkyButtonState extends State<ChunkyButton> {
     final (fill, lip, ink, border) = !enabled
         ? (pal.border, pal.borderLip, pal.disabled, null)
         : switch (widget.kind) {
-            ChunkyKind.primary => (LibraryPalette.scarf, LibraryPalette.scarfLip, Colors.white, null),
+            ChunkyKind.primary => (LibraryPalette.coral, LibraryPalette.coralLip, Colors.white, null),
             ChunkyKind.secondary => (pal.surface, pal.borderLip, pal.text, pal.border),
-            ChunkyKind.reward => (LibraryPalette.lamp, LibraryPalette.lampLip, LibraryPalette.ink, null),
+            ChunkyKind.reward => (LibraryPalette.lamp, LibraryPalette.lampLip, LibraryPalette.abyss, null),
             ChunkyKind.danger => (LibraryPalette.berry, LibraryPalette.berryLip, Colors.white, null),
           };
     final down = _down && enabled;
@@ -150,7 +150,7 @@ class _ChunkyButtonState extends State<ChunkyButton> {
   }
 }
 
-/// A card: Vellum, a 2 px border and a lip (deeper, and pressable, when it
+/// A card: Foam, a 2 px border and a lip (deeper, and pressable, when it
 /// can be tapped).
 class ChunkyCard extends StatefulWidget {
   const ChunkyCard({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(16), this.colour, this.semanticLabel});
@@ -159,7 +159,7 @@ class ChunkyCard extends StatefulWidget {
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
 
-  /// A filled card instead of Vellum (its lip follows).
+  /// A filled card instead of Foam (its lip follows).
   final Color? colour;
   final String? semanticLabel;
 
@@ -355,7 +355,7 @@ class DeweyBadge extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: size * 0.12, vertical: size * 0.01),
             decoration: BoxDecoration(
-              color: LibraryPalette.tawny,
+              color: LibraryPalette.turquoiseDeep,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: pal.page, width: 2),
             ),
@@ -409,7 +409,7 @@ class _RingPainter extends CustomPainter {
 /// Where a speech bubble's tail points: towards Dewey.
 enum BubbleTail { left, right, down }
 
-/// Something Dewey says: Vellum, a 2 px border and a rounded tail.
+/// Something Dewey says: Foam, a 2 px border and a rounded tail.
 class SpeechBubble extends StatelessWidget {
   const SpeechBubble({super.key, required this.text, this.tail = BubbleTail.left, this.maxWidth = 280});
 
@@ -528,7 +528,7 @@ class StatTile extends StatelessWidget {
   }
 }
 
-/// A chip: chunky with a lip; the chosen one sinks and fills with Tawny.
+/// A chip: chunky with a lip; the chosen one sinks and fills with deep turquoise.
 class ChunkyChip extends StatelessWidget {
   const ChunkyChip({super.key, required this.label, required this.selected, required this.onTap});
 
@@ -539,8 +539,8 @@ class ChunkyChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = LibraryPalette.of(context);
-    final fill = selected ? LibraryPalette.tawny : pal.surface;
-    final lip = selected ? LibraryPalette.tawnyLip : pal.borderLip;
+    final fill = selected ? LibraryPalette.turquoiseDeep : pal.surface;
+    final lip = selected ? LibraryPalette.turquoiseDeepLip : pal.borderLip;
     void activate() {
       Haptics.select();
       onTap!();

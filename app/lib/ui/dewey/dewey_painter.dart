@@ -6,11 +6,11 @@ import 'package:flutter/rendering.dart' show CustomPainter;
 
 import 'dewey_pose.dart';
 
-/// Dewey, painted (docs/DESIGN_LANGUAGE.md §2): a tawny librarian owl with a
-/// cream face, round brass glasses and a red-orange scarf. Built from
-/// simple shapes, silhouette first, with a soft Ghibli-inspired finish:
-/// two-tone cel shading, warm brown outlines heavier on the shadow side, a
-/// lamp-coloured rim light and a faint paper grain.
+/// Dewey, painted (docs/DESIGN_LANGUAGE.md §2): a turquoise librarian owl
+/// with a pale face, gold eyes, round brass glasses and a coral scarf.
+/// Built from simple shapes, silhouette first, with a soft Ghibli-inspired
+/// finish: two-tone cel shading, deep sea-blue outlines heavier on the
+/// shadow side, a pale rim light and a faint paper grain.
 ///
 /// The full figure is drawn in a [width] × [height] space; [mark] draws only
 /// his face and scarf (the [markRect] part of it), for the app icon, the tab
@@ -21,7 +21,7 @@ class DeweyPainter extends CustomPainter {
   final DeweyPose pose;
   final bool mark;
 
-  /// On a dark page: a soft lamp-light edge keeps his outline from melting
+  /// On a dark page: a soft edge of light keeps his outline from melting
   /// into the background.
   final bool onDark;
 
@@ -70,43 +70,44 @@ class _Dewey {
   final double hop;
   final double ruffle;
 
-  // His colours (docs/DESIGN_LANGUAGE.md §3.1: Tawny, Lamp, Scarf, Ink).
-  static const _outline = Color(0xFF4A2E1C);
-  static const _tawny = Color(0xFF9A6234);
-  static const _tawnyShade = Color(0xFF74461F);
-  static const _tawnyLight = Color(0xFFB98552);
-  static const _wing = Color(0xFF86532A);
-  static const _wingShade = Color(0xFF643C1C);
-  static const _belly = Color(0xFFE2C394);
-  static const _bellyShade = Color(0xFFCDA673);
-  static const _chevron = Color(0xFF8E5D35);
-  static const _disc = Color(0xFFF6E9CD);
-  static const _discShade = Color(0xFFE6CFA4);
-  static const _ruff = Color(0xFFC08B57);
-  static const _brow = Color(0xFF7A4A26);
-  static const _irisLight = Color(0xFFFFD98A);
-  static const _iris = Color(0xFFF2B544);
-  static const _irisShade = Color(0xFFCB8526);
-  static const _pupil = Color(0xFF2A1A10);
-  static const _brass = Color(0xFFC9A24C);
-  static const _brassShade = Color(0xFF94712B);
-  static const _brassLight = Color(0xFFF0D58C);
-  static const _beak = Color(0xFFEBA43E);
-  static const _beakShade = Color(0xFFC57D20);
-  static const _mouth = Color(0xFF5E2618);
-  static const _scarf = Color(0xFFC8452D);
-  static const _scarfShade = Color(0xFF963220);
-  static const _scarfStripe = Color(0xFFF4E3C4);
-  static const _feet = Color(0xFFE2A24A);
-  static const _feetShade = Color(0xFFBF7F28);
-  static const _rim = Color(0xFFFFE3A6);
+  // His colours: turquoise feathers, gold eyes and brass glasses, a coral
+  // scarf, deep sea-blue lines (docs/DESIGN_LANGUAGE.md §2).
+  static const _outline = Color(0xFF163E46);
+  static const _plumage = Color(0xFF2CB9BC);
+  static const _plumageShade = Color(0xFF1A8E92);
+  static const _plumageLight = Color(0xFF74DAD7);
+  static const _wing = Color(0xFF1E9FA4);
+  static const _wingShade = Color(0xFF13777C);
+  static const _belly = Color(0xFFDDF6F2);
+  static const _bellyShade = Color(0xFFB8E8E2);
+  static const _chevron = Color(0xFF3AA4A8);
+  static const _disc = Color(0xFFF6FDFB);
+  static const _discShade = Color(0xFFDAF0EC);
+  static const _ruff = Color(0xFF86D6D2);
+  static const _brow = Color(0xFF10595F);
+  static const _irisLight = Color(0xFFFFDE96);
+  static const _iris = Color(0xFFF4B740);
+  static const _irisShade = Color(0xFFCF8A24);
+  static const _pupil = Color(0xFF15262B);
+  static const _brass = Color(0xFFD9AE4E);
+  static const _brassShade = Color(0xFFA07A2A);
+  static const _brassLight = Color(0xFFF5DD98);
+  static const _beak = Color(0xFFF7AE45);
+  static const _beakShade = Color(0xFFD2862A);
+  static const _mouth = Color(0xFF6A2A1F);
+  static const _scarf = Color(0xFFF26A4F);
+  static const _scarfShade = Color(0xFFC94A33);
+  static const _scarfStripe = Color(0xFFFFF3E3);
+  static const _feet = Color(0xFFF2A94A);
+  static const _feetShade = Color(0xFFCC8429);
+  static const _rim = Color(0xFFDDFFFB);
   static const _white = Color(0xFFFFFFFF);
-  static const _cap = Color(0xFF3F6497);
-  static const _capShade = Color(0xFF2D4A73);
-  static const _tear = Color(0xFF9FD0EE);
-  static const _tearLine = Color(0xFF4B82AA);
-  static const _flush = Color(0xFFE2614E);
-  static const _dust = Color(0xFF9C948A);
+  static const _cap = Color(0xFF34498F);
+  static const _capShade = Color(0xFF24346B);
+  static const _tear = Color(0xFFDDF2FF);
+  static const _tearLine = Color(0xFF3F7BB0);
+  static const _flush = Color(0xFFFF7F6E);
+  static const _dust = Color(0xFF8FA3A6);
 
   static const _eyeL = Offset(37.5, 43.5), _eyeR = Offset(62.5, 43.5);
   static const _irisR = 10.2;
@@ -249,14 +250,14 @@ class _Dewey {
     ..cubicTo(26, 18, 37, 16.4, 50, 17)
     ..close();
 
-  /// A soft edge of lamp light round him, for dark pages.
+  /// A soft edge of light round him, for dark pages.
   void _halo() {
     c.drawPath(_silhouette, _stroke(_rim, _line * 2.6, 0.38));
   }
 
   void _groundShadow() {
     final w = 58 * (1 - hop * 0.35);
-    c.drawOval(Rect.fromCenter(center: const Offset(50, 111.2), width: w, height: 6.4), _fill(const Color(0xFF3A2C24), 0.14 * (1 - hop * 0.5)));
+    c.drawOval(Rect.fromCenter(center: const Offset(50, 111.2), width: w, height: 6.4), _fill(const Color(0xFF12333B), 0.14 * (1 - hop * 0.5)));
   }
 
   /// Puffed-up feathers: little points all round his outline.
@@ -279,16 +280,16 @@ class _Dewey {
         ..lineTo((base + dir * 2.3).dx, (base + dir * 2.3).dy)
         ..close();
     }
-    c.drawPath(spikes, _fill(_tawnyShade));
+    c.drawPath(spikes, _fill(_plumageShade));
     c.drawPath(spikes, _stroke(_outline, _line * 0.9));
   }
 
   void _body() {
-    _part(_silhouette, _tawny, _tawnyShade, depth: 4.2);
+    _part(_silhouette, _plumage, _plumageShade, depth: 4.2);
     _grain(_silhouette, const Rect.fromLTRB(10, 16, 90, 109), 11, count: 240);
     if (_detailed) {
       // A few feather strokes on his crown, between the tufts.
-      final crown = _stroke(_tawnyShade, 1.05, 0.7);
+      final crown = _stroke(_plumageShade, 1.05, 0.7);
       for (final (x, y) in [(42.0, 21.8), (50.0, 20.6), (58.0, 21.8)]) {
         c.drawPath(Path()
           ..moveTo(x - 2.2, y)
@@ -352,8 +353,8 @@ class _Dewey {
       if (left) c.scale(-1, 1);
       c.rotate(spread);
       c.scale(1, 1 - p.tuftDroop * 0.18);
-      _part(shape, _tawny, _tawnyShade, depth: 2.2);
-      if (_detailed) c.drawPath(inner, _fill(_tawnyLight, 0.75));
+      _part(shape, _plumage, _plumageShade, depth: 2.2);
+      if (_detailed) c.drawPath(inner, _fill(_plumageLight, 0.75));
       c.restore();
     }
   }
@@ -737,7 +738,7 @@ class _Dewey {
     final specks = <Offset>[for (var i = 0; i < 46; i++) Offset(16 + r.nextDouble() * 68, 18 + r.nextDouble() * 88)];
     c.save();
     c.clipPath(veil);
-    c.drawPoints(PointMode.points, specks, _stroke(const Color(0xFFD8D2C8), 1.1, 0.7 * a));
+    c.drawPoints(PointMode.points, specks, _stroke(const Color(0xFFD5E3E3), 1.1, 0.7 * a));
     c.restore();
   }
 
@@ -751,14 +752,14 @@ class _Dewey {
         ..addOval(Rect.fromCircle(center: at + Offset(3.6 * s, 1.2 * s), radius: 2.8 * s));
       final merged = Path.combine(PathOperation.union, puff, Path());
       c.drawPath(merged, _fill(_white, 0.92 * a));
-      c.drawPath(merged, _stroke(const Color(0xFFB9AFA4), _line * 0.8, a));
+      c.drawPath(merged, _stroke(const Color(0xFFA9C3C4), _line * 0.8, a));
     }
   }
 
   void _leaves() {
     final a = p.prop(DeweyProp.leaves);
     if (a <= 0.01) return;
-    const colours = [_iris, _scarf, _scarfStripe, Color(0xFF4E7638), Color(0xFF3F6497)];
+    const colours = [_iris, _scarf, _scarfStripe, Color(0xFF2B7D45), Color(0xFF2364A8)];
     const spots = [
       (Offset(7, 30), 0.6), (Offset(93, 24), -0.5), (Offset(12, 62), 1.1), (Offset(90, 60), -1.2),
       (Offset(5, 92), 0.3), (Offset(95, 90), 0.9), (Offset(27, 7), -0.8), (Offset(74, 5), 0.4), (Offset(52, 1), 1.4),

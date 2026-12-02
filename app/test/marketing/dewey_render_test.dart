@@ -15,10 +15,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 final _out = Platform.environment['CLORO_DEWEY'];
 
-const _parchment = Color(0xFFF6EEDC);
-const _midnight = Color(0xFF1D2230);
-const _ink = Color(0xFF3A2C24);
-const _cream = Color(0xFFF3EAD8);
+const _parchment = Color(0xFFEFF8F7); // mist
+const _midnight = Color(0xFF0D2127); // deep sea
+const _ink = Color(0xFF12333B); // abyss
+const _cream = Color(0xFFE3F6F4); // seafoam
 
 Future<void> _save(String name, int w, int h, void Function(Canvas c) draw) async {
   final rec = ui.PictureRecorder();

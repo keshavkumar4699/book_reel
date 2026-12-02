@@ -71,7 +71,7 @@ class LibraryIconPainter extends CustomPainter {
   final Color shade;
   final Color outline;
 
-  static const _seal = LibraryPalette.scarf;
+  static const _seal = LibraryPalette.coral;
   static const _gold = LibraryPalette.lamp;
 
   @override
@@ -222,7 +222,7 @@ class LibraryIconPainter extends CustomPainter {
           ..lineTo(12, 13.2)
           ..lineTo(20.4, 6.8));
         final seal = Path()..addOval(Rect.fromCircle(center: const Offset(12, 14.3), radius: 3));
-        body(seal, colour: _seal, lip: LibraryPalette.scarfLip);
+        body(seal, colour: _seal, lip: LibraryPalette.coralLip);
       case LibraryGlyph.bookmark:
         final ribbon = Path()
           ..moveTo(7, 3.4)

@@ -2,6 +2,8 @@
 
 _2 Dec 2026. **Every new screen reads this file first.**_
 
+**Colour (2 Dec 2026):** the owner found the brown dampening, so Dewey and every colour around him moved to turquoise (§3.1).
+
 **Status:** phase 1 is done (Dewey, the app icon and splash, and the foundations: `lib/ui/dewey/`, `lib/ui/library_palette.dart`, `lib/ui/chunky.dart`, `lib/ui/library_icons.dart`). Phase 2 starts once the owner approves Dewey's renders.
 
 This follows the method from "the five design genres" video:
@@ -25,7 +27,7 @@ We take Duolingo's **system**:
 
 We change the **skin and the meaning**:
 - a painted library instead of flat geometry;
-- warm parchment, ink and lamplight instead of bright green;
+- a turquoise owl on cool mist and deep sea, with gold and coral, instead of Duolingo's bright green;
 - reading instead of lessons;
 - strict instead of playful.
 
@@ -72,17 +74,17 @@ We change the **skin and the meaning**:
 Duolingo builds its characters from simple geometric blocks (Duo starts as a circle, with pill-shaped feet). It designs silhouette first, uses exaggeration and varied shapes for humour, and frames art in empty space so it reads on small screens. Dewey follows the same rules:
 - **Shapes:**
   - an egg-shaped body;
-  - a round cream facial disc;
+  - a round pale facial disc;
   - two round brass lenses;
   - triangular ear tufts;
-  - a red-orange scarf band;
+  - a coral scarf band;
   - small wedge wings;
   - two pill feet.
 
   The silhouette must read at 24 px.
 - **Finish (the difference): Ghibli-inspired, drawn in code.**
   - Soft two-tone shading: a base colour and one shadow tone. As in Duolingo's rule, a shadow is always darker than the colour it sits on.
-  - Warm brown outlines that vary slightly in width, never black.
+  - Deep sea-blue outlines that vary slightly in width, never black.
   - A faint paper grain.
   - Rim light from the lamp.
 - **Two levels of detail, and a glyph:**
@@ -122,30 +124,33 @@ Duolingo names its colours (after animals), keeps neutrals for text and borders,
 
 | Name | Hex | Lip (darker) | Role |
 |---|---|---|---|
-| Parchment | `#F6EEDC` | | Page background (light) |
-| Vellum | `#FFF9EE` | | Cards and sheets |
-| Shelf dust | `#E6DAC3` | `#CDBFA5` | Borders, tracks, dividers |
-| Pencil | `#A39383` | | Disabled, placeholders |
-| Graphite | `#6B5E53` | | Secondary text (5.4:1 on Parchment) |
-| Ink | `#3A2C24` | | Text (11.6:1 on Parchment) |
-| **Scarf** | `#C8452D` | `#963220` | **The one action colour**: primary buttons, the current step (white text 4.8:1) |
-| Tawny | `#9A6234` | `#73471F` | Dewey and his things |
-| Lamp | `#F2B544` | `#C68A1E` | Progress and rewards: bars, done steps, stamps (Ink text 7.3:1) |
-| Moss | `#4E7638` | `#3A5929` | Success only (white text 5.3:1) |
-| Dusk | `#3F6497` | `#2D4A73` | Links and information |
-| Berry | `#B23A48` | `#86283A` | Errors and danger only |
-| Midnight | `#1D2230` | | Page background (dark) |
-| Lamplit | `#2A3142` | | Cards (dark) |
-| Cream | `#F3EAD8` | | Text (dark, 13.3:1 on Midnight) |
+| Mist | `#EFF8F7` | | Page background (light) |
+| Foam | `#FFFFFF` | | Cards and sheets (light) |
+| Sea glass | `#CBE4E2` | `#A6CCCA` | Borders, tracks, dividers |
+| Abyss | `#12333B` | | Text (12.4:1 on Mist) |
+| Slate | `#4D676C` | | Secondary text (5.6:1 on Mist) |
+| (disabled) | `#8FA9AB` | | Disabled, placeholders |
+| **Coral** | `#CF4330` | `#9F2F20` | **The one action colour**: primary buttons, the current step (white text 4.7:1) |
+| Turquoise | `#2CB9BC` | `#1B8C8F` | Dewey and his things (Abyss text 5.6:1) |
+| Deep turquoise | `#0E7C82` | `#09585D` | Turquoise under white text: chosen chips, the streak pill (5.0:1) |
+| Lamp | `#F2B544` | `#C68A1E` | Progress and rewards: bars, done steps, stamps (Abyss text 7.3:1) |
+| Fern | `#2B7D45` | `#1E5C32` | Success only (white text 5.1:1) |
+| Lagoon | `#2364A8` | `#194B80` | Links and information (white text 6.1:1) |
+| Berry | `#BB2D44` | `#8C1F32` | Errors and danger only (white text 5.9:1) |
+| Deep sea | `#0D2127` | | Page background (dark) |
+| Deep sea cards | `#15313A` | | Cards (dark) |
+| Seafoam | `#E3F6F4` | | Text (dark, 14.8:1 on Deep sea) |
 | Lamp glow | `#FFCE73` | | Progress on dark |
 
+Dewey himself is turquoise (`#2CB9BC`, shaded `#1A8E92`), with a pale face, gold eyes, brass glasses, a coral scarf (`#F26A4F`) and deep sea-blue lines (`#163E46`).
+
 **Rules:**
-- One Scarf action per screen.
+- One Coral action per screen.
 - Lamp means progress or reward, and nothing else.
-- Moss only for success, and Berry only for errors.
-- No pure black or grey: text is Ink, and neutrals are warm.
+- Fern only for success, and Berry only for errors.
+- No pure black or grey: text is Abyss (or Seafoam on dark), and neutrals lean to sea glass.
 - Inside paintings, any colour goes: skies, plants, book covers.
-- Text is at least 4.5:1; Pencil marks only disabled items.
+- Text is at least 4.5:1; the disabled grey marks only disabled items.
 
 ### 3.2 Type
 Duolingo pairs a display face drawn from its mascot (Feather Bold) with a rounded interface face (DIN Next Rounded). Ours:
@@ -160,7 +165,7 @@ Duolingo pairs a display face drawn from its mascot (Feather Bold) with a rounde
 
 ### 3.3 Shape and depth
 - **Radius:** 16 for buttons and cards, 12 for chips, full pill for counters, circles for path steps.
-- **Borders:** 2 px solid Shelf dust. No hairlines.
+- **Borders:** 2 px solid Sea glass. No hairlines.
 - **Depth comes from a lip, not a blur:**
   - a 4 px bottom edge in the colour's lip shade under buttons, path steps and tappable cards;
   - 2 px under static cards.
@@ -188,7 +193,7 @@ Duolingo's tab icons are thick, rounded and themed (a birdhouse for Home, a ches
 
 ### 3.5 Illustration
 - **Silhouette first:** a key shape must read in a second.
-- **Space:** art is framed in Parchment or Midnight so it never crowds the controls.
+- **Space:** art is framed in Mist or Deep sea so it never crowds the controls.
 - **Light:** warm and soft, with sun shafts and dust motes in the library. The window follows the time of day.
 - **Finish:** painterly but simple, with two tones and soft edges. No gradients for their own sake, no glassy highlights, no purple neon.
 
@@ -227,12 +232,12 @@ Duolingo celebrates freely ("bust out the exclamation points"), stays supportive
 
 | Component | Built like | Use |
 |---|---|---|
-| **Chunky button** | radius 16, 4 px lip; pressing drops it 4 px and hides the lip (90 ms); thock and click haptic | Primary (Scarf), secondary (Vellum, Shelf dust border and lip), reward (Lamp, Ink text), danger (Berry), plain text |
-| **Card** | Vellum, 2 px border, 2 px lip (4 px when tappable), grain | Lists, stats, the library card |
-| **Progress bar** | 16 px pill on a Shelf dust track; Lamp fill with a lighter stripe along its top; bounces on growth | Today's goal, a book, assignments |
+| **Chunky button** | radius 16, 4 px lip; pressing drops it 4 px and hides the lip (90 ms); thock and click haptic | Primary (Coral), secondary (Foam, Sea glass border and lip), reward (Lamp, Abyss text), danger (Berry), plain text |
+| **Card** | Foam, 2 px border, 2 px lip (4 px when tappable), grain | Lists, stats, the library card |
+| **Progress bar** | 16 px pill on a Sea glass track; Lamp fill with a lighter stripe along its top; bounces on growth | Today's goal, a book, assignments |
 | **Counter pill** | pill with icon and number in Fraunces, 2 px lip | Top bar: Dewey and streak, bookmarks, ink |
 | **Dewey badge** | Dewey's face (mark) in his current mood, a Lamp ring filling to today's goal, the streak number | The tab bar, top bar and reels; replaces the flame |
-| **Speech bubble** | Vellum, 2 px border, rounded tail to Dewey | Every line Dewey says |
+| **Speech bubble** | Foam, 2 px border, rounded tail to Dewey | Every line Dewey says |
 | **Dewey's note** | a bottom sheet: his face, one line, one chunky button | Replaces toasts for anything he'd say: feedback, freezes, mistakes |
 | **Stat tile** | small card: a label in caps and a Fraunces number, coloured top band | The session complete screen, report card |
 | **Chips and segments** | chunky, with lip; the chosen one sinks | Filters, plan length |
@@ -288,8 +293,8 @@ Duolingo's tabs centre on progress: home path, practice, leaderboard, quests, pr
   - **Chapters are units:** a banner in the book's cover colour with the chapter title and a Contents button (Duolingo's guidebook).
   - **Step states:**
     - done: Lamp, with a check;
-    - current: Scarf, with a pulsing ring, a CONTINUE bubble and Dewey perched beside it;
-    - ahead: Shelf dust.
+    - current: Coral, with a pulsing ring, a CONTINUE bubble and Dewey perched beside it;
+    - ahead: Sea glass.
   - **Special steps:**
     - review (a magnifier: recall cards);
     - reflect (a quill);
@@ -386,7 +391,7 @@ Duolingo optimises "Time Spent Learning Well": minutes on the path plus half the
 A change that raises time in the app but lowers this has failed (as in `docs/UX_DESIGN.md` §11).
 
 ## 7. Checklist for every new screen
-- [ ] One job, and one Scarf button at most.
+- [ ] One job, and one Coral button at most.
 - [ ] Dewey is present if the screen has something to say. He speaks in a bubble or a Dewey's note, not a toast.
 - [ ] Colours come only from §3.1, with no new tints; text is at least 4.5:1.
 - [ ] Fraunces for big numbers and titles, Nunito for everything else; buttons are upper case.
